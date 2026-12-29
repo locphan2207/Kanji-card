@@ -407,7 +407,7 @@
                 `<label class="explore-sr-only" for="atlasSearchInput">Search characters in ${esc(ctx.deckName)}</label>` +
                 `<span class="atlas-search-icon" aria-hidden="true">⌕</span>` +
                 `<input id="atlasSearchInput" class="atlas-search" type="search"` +
-                  ` placeholder="Search glyph, meaning, reading, or #no…"` +
+                  ` placeholder="Search glyph, reading, #no…"` +
                   ` autocomplete="off" spellcheck="false">` +
               `</div>` +
               `<div class="atlas-hud-meta">` +
@@ -418,12 +418,15 @@
                 `</div>` +
               `</div>` +
             `</div>` +
-            `<div class="atlas-chips-row" id="atlasChipsRow" role="group" aria-label="Deck characters"></div>` +
+            `<div class="atlas-chips-row" id="atlasChipsRow" role="group" aria-label="Deck characters" data-fade="none"></div>` +
           `</section>` +
           `<div class="atlas-grid">` +
             `<section class="pocket-card atlas-graph-card" aria-label="Interactive character constellation">` +
               `<div class="atlas-graph-head">` +
-                `<h2 class="atlas-graph-title"><span class="atlas-mark" aria-hidden="true">繋</span><span>Character Atlas</span></h2>` +
+                `<div class="atlas-graph-head-row">` +
+                  `<h2 class="atlas-graph-title"><span class="atlas-mark" aria-hidden="true">繋</span><span>Character Atlas</span></h2>` +
+                  `<span class="atlas-head-count" id="atlasHeadCount" aria-hidden="true"></span>` +
+                `</div>` +
                 `<div class="atlas-legend" aria-hidden="true">` +
                   `<span class="atlas-legend-item"><span class="atlas-dot atlas-dot--rel"></span>Related</span>` +
                   `<span class="atlas-legend-item"><span class="atlas-dot atlas-dot--rad"></span>${ctx.kind === "kana" ? "Origin" : "Radical"}</span>` +
@@ -443,6 +446,7 @@
 
       const searchInput = container.querySelector("#atlasSearchInput");
       const countPill = container.querySelector("#atlasCountPill");
+      const headCount = container.querySelector("#atlasHeadCount");
       const chipsRow = container.querySelector("#atlasChipsRow");
       const svgWrap = container.querySelector("#atlasSvgWrap");
       const graphHint = container.querySelector("#atlasGraphHint");
@@ -450,6 +454,29 @@
       const liveRegion = container.querySelector("#atlasLive");
       const prevBtn = container.querySelector("#atlasPrevBtn");
       const nextBtn = container.querySelector("#atlasNextBtn");
+
+      let chipsFadeRaf = 0;
+      function updateChipsFade() {
+        const maxScroll = chipsRow.scrollWidth - chipsRow.clientWidth;
+        if (maxScroll <= 4) {
+          chipsRow.dataset.fade = "none";
+          return;
+        }
+        const atStart = chipsRow.scrollLeft <= 4;
+        const atEnd = chipsRow.scrollLeft >= maxScroll - 4;
+        if (atStart && atEnd) chipsRow.dataset.fade = "none";
+        else if (atStart) chipsRow.dataset.fade = "right";
+        else if (atEnd) chipsRow.dataset.fade = "left";
+        else chipsRow.dataset.fade = "both";
+      }
+
+      function scheduleChipsFade() {
+        if (chipsFadeRaf) cancelAnimationFrame(chipsFadeRaf);
+        chipsFadeRaf = requestAnimationFrame(() => {
+          chipsFadeRaf = 0;
+          updateChipsFade();
+        });
+      }
 
       function getFilteredIndices() {
         const out = [];
@@ -467,12 +494,19 @@
           ? `${filtered.length} / ${cards.length} matches`
           : `${activeIdx + 1} / ${cards.length} cards`;
 
+        if (headCount) {
+          headCount.textContent = trimmed
+            ? `${filtered.length} / ${cards.length} match`
+            : `${activeIdx + 1} / ${cards.length}`;
+        }
+
         if (!filtered.length) {
           chipsRow.innerHTML =
             `<div class="atlas-empty-search">` +
               `<span>No characters match “${esc(trimmed)}”.</span>` +
               `<button class="pill-btn ghost" type="button" data-action="clear-search">Clear search</button>` +
             `</div>`;
+          scheduleChipsFade();
           return;
         }
 
@@ -514,10 +548,13 @@
 
         if (scrollActive) {
           const activeChip = chipsRow.querySelector(`.atlas-chip[data-chip-idx="${activeIdx}"]`);
-          if (activeChip && typeof activeChip.scrollIntoView === "function") {
-            activeChip.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+          if (activeChip) {
+            const targetLeft = activeChip.offsetLeft - Math.max(0, (chipsRow.clientWidth - activeChip.offsetWidth) / 2);
+            const maxScroll = Math.max(0, chipsRow.scrollWidth - chipsRow.clientWidth);
+            chipsRow.scrollLeft = Math.max(0, Math.min(maxScroll, targetLeft));
           }
         }
+        scheduleChipsFade();
       }
 
       function renderActiveCard(announce) {
@@ -529,7 +566,7 @@
         const rels = Array.isArray(card.rel) ? card.rel.slice(0, 2) : [];
         const inDeckRelCount = rels.filter(r => glyphToIdx.has(ctx.kind === "kana" ? r.c : r.k)).length;
         graphHint.textContent = inDeckRelCount > 0
-          ? "Click or press Enter on any glowing node to recenter the atlas."
+          ? "Tap or press Enter on any glowing node to recenter the atlas."
           : (rels.length > 0
             ? "Dashed nodes belong to another deck or script; use the chips above to jump."
             : "Use the quick-jump chips above to inspect another character.");
@@ -563,6 +600,8 @@
 
       prevBtn.addEventListener("click", () => stepCard(-1));
       nextBtn.addEventListener("click", () => stepCard(1));
+      chipsRow.addEventListener("scroll", scheduleChipsFade, { passive: true });
+      window.addEventListener("resize", scheduleChipsFade);
 
       chipsRow.addEventListener("click", e => {
         const clearBtn = e.target.closest('[data-action="clear-search"]');
@@ -622,7 +661,13 @@
       renderActiveCard(false);
       renderChips(true);
 
-      return function cleanup() {};
+      return function cleanup() {
+        window.removeEventListener("resize", scheduleChipsFade);
+        if (chipsFadeRaf) {
+          cancelAnimationFrame(chipsFadeRaf);
+          chipsFadeRaf = 0;
+        }
+      };
     },
     unmount() {},
   };
@@ -847,6 +892,85 @@
     );
   }
 
+  function prefersReducedMotion() {
+    const rootMotion = document.documentElement.dataset.motion;
+    if (rootMotion === "none") return true;
+    if (rootMotion === "full") return false;
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function renderCompareStripHtml(group, sharedReadings, activeSlideIdx, ctx) {
+    const esc = ctx.helpers.escapeHtml;
+    const kind = ctx.kind;
+    const entries = [
+      {
+        glyph: glyphOf(group.anchorCard, kind),
+        shortLabel: kind === "kana"
+          ? (group.anchorCard.hep || "").toUpperCase()
+          : truncate(group.anchorCard.mean || "", 12),
+        cue: kind === "kanji"
+          ? `#${group.anchorCard.no}`
+          : "Anchor",
+        isAnchor: true,
+        isExternal: false,
+      },
+    ];
+
+    group.items.forEach(item => {
+      if (item.card && item.cardIdx >= 0) {
+        entries.push({
+          glyph: glyphOf(item.card, kind),
+          shortLabel: kind === "kana"
+            ? (item.card.hep || "").toUpperCase()
+            : truncate(item.card.mean || "", 12),
+          cue: kind === "kanji"
+            ? (item.rel && item.rel.s ? `音 ${truncate(item.rel.s, 6)}` : `#${item.card.no}`)
+            : (item.rel && item.rel.l ? item.rel.l : "似"),
+          isAnchor: false,
+          isExternal: false,
+        });
+      } else {
+        const r = item.rel || {};
+        entries.push({
+          glyph: item.glyph,
+          shortLabel: truncate(r.g || "", 12),
+          cue: kind === "kanji"
+            ? (r.s ? `音 ${truncate(r.s, 6)}` : (r.no ? `#${r.no}` : "Ext"))
+            : (r.l || "似"),
+          isAnchor: false,
+          isExternal: true,
+        });
+      }
+    });
+
+    const colCount = Math.min(3, entries.length);
+    const sharedHead = sharedReadings.length
+      ? `<div class="look-compare-head">` +
+          `<span class="look-shared-pill"><span>Shared 音</span><span class="jp">${esc(sharedReadings.join("・"))}</span></span>` +
+          `<span class="look-compare-hint">Tap glyph · Swipe cards</span>` +
+        `</div>`
+      : `<div class="look-compare-head">` +
+          `<span class="look-compare-kicker">Side-by-Side Compare</span>` +
+          `<span class="look-compare-hint">Tap glyph · Swipe cards</span>` +
+        `</div>`;
+
+    const itemsHtml = entries.map((entry, idx) => {
+      const twoChar = entry.glyph.length > 1;
+      const isSelected = idx === activeSlideIdx;
+      const label = `${entry.glyph}, ${entry.shortLabel}, card ${idx + 1} of ${entries.length}`;
+      return (
+        `<button class="look-compare-item${entry.isExternal ? " is-external" : ""}" type="button"` +
+        ` data-compare-idx="${idx}" aria-pressed="${isSelected ? "true" : "false"}" aria-label="${esc(label)}">` +
+          `<span class="look-compare-cue">${esc(entry.cue)}</span>` +
+          `<span class="look-compare-glyph${twoChar ? " two" : ""}">${esc(entry.glyph)}</span>` +
+          `<span class="look-compare-sub">${esc(entry.shortLabel)}</span>` +
+        `</button>`
+      );
+    }).join("");
+
+    return `${sharedHead}<div class="look-compare-grid cols-${colCount}" role="group" aria-label="Confusable characters in this pair">${itemsHtml}</div>`;
+  }
+
   let activeLookKeyHandler = null;
 
   window.StudyModes["lookalikes"] = {
@@ -891,6 +1015,10 @@
 
       let order = groups.map((_, i) => i);
       let pos = 0;
+      let activeSlideIdx = 0;
+      let slideScrollRaf = 0;
+      let lockTimer = 0;
+      let scrollLocked = false;
 
       if (Number.isInteger(ctx.initialCardIdx) && ctx.initialCardIdx >= 0) {
         const match = groups.findIndex(g =>
@@ -908,11 +1036,12 @@
               `<span class="look-counter" id="lookCounter" aria-live="polite"></span>` +
             `</div>` +
             `<div class="look-controls">` +
-              `<button class="pill-btn" type="button" id="lookPrevBtn">← Prev</button>` +
-              `<button class="pill-btn ghost" type="button" id="lookShuffleBtn">Shuffle</button>` +
-              `<button class="pill-btn primary" type="button" id="lookNextBtn">Next Pair →</button>` +
+              `<button class="pill-btn look-step-btn" type="button" id="lookPrevBtn" aria-label="Previous lookalike pair"><span aria-hidden="true">←</span><span class="look-btn-label"> Prev</span></button>` +
+              `<button class="pill-btn ghost look-shuffle-btn" type="button" id="lookShuffleBtn">Shuffle</button>` +
+              `<button class="pill-btn primary look-step-btn" type="button" id="lookNextBtn" aria-label="Next lookalike pair"><span class="look-btn-label">Next Pair </span><span aria-hidden="true">→</span></button>` +
             `</div>` +
           `</section>` +
+          `<section class="pocket-card look-compare-strip" id="lookCompareStrip" aria-label="Side-by-side glyph comparison"></section>` +
           `<section class="look-grid" id="lookGrid" aria-label="Side-by-side character comparison"></section>` +
           `<section class="glass-hud look-cta-bar" aria-label="Switch to Spot-Test">` +
             `<div class="look-cta-copy">` +
@@ -924,20 +1053,98 @@
         `</div>`;
 
       const counterEl = container.querySelector("#lookCounter");
+      const compareStripEl = container.querySelector("#lookCompareStrip");
       const gridEl = container.querySelector("#lookGrid");
       const prevBtn = container.querySelector("#lookPrevBtn");
       const shuffleBtn = container.querySelector("#lookShuffleBtn");
       const nextBtn = container.querySelector("#lookNextBtn");
       const spotBtn = container.querySelector("#lookSpotBtn");
 
+      function setActiveSlide(idx) {
+        const cardsInGrid = gridEl.querySelectorAll(".look-card");
+        if (!cardsInGrid.length) return;
+        const clamped = Math.max(0, Math.min(cardsInGrid.length - 1, idx));
+        activeSlideIdx = clamped;
+
+        const stripBtns = compareStripEl.querySelectorAll("[data-compare-idx]");
+        stripBtns.forEach((btn, i) => {
+          btn.setAttribute("aria-pressed", i === clamped ? "true" : "false");
+        });
+        cardsInGrid.forEach((cardEl, i) => {
+          cardEl.classList.toggle("is-active-slide", i === clamped);
+        });
+      }
+
+      function scrollToSlide(idx) {
+        const cardsInGrid = gridEl.querySelectorAll(".look-card");
+        const target = cardsInGrid[idx];
+        if (!target) return;
+        setActiveSlide(idx);
+
+        const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+        if (maxScroll <= 2) return;
+
+        const targetLeft = Math.max(0, Math.min(maxScroll, target.offsetLeft - 4));
+        if (lockTimer) clearTimeout(lockTimer);
+        scrollLocked = true;
+        gridEl.scrollTo({
+          left: targetLeft,
+          behavior: prefersReducedMotion() ? "auto" : "smooth",
+        });
+        lockTimer = setTimeout(() => {
+          scrollLocked = false;
+          lockTimer = 0;
+        }, prefersReducedMotion() ? 60 : 380);
+      }
+
+      function syncSlideFromScroll() {
+        if (scrollLocked) return;
+        const cardsInGrid = gridEl.querySelectorAll(".look-card");
+        if (!cardsInGrid.length) return;
+        const maxScroll = gridEl.scrollWidth - gridEl.clientWidth;
+        if (maxScroll <= 2) return;
+
+        if (gridEl.scrollLeft <= 6) {
+          if (activeSlideIdx !== 0) setActiveSlide(0);
+          return;
+        }
+        if (maxScroll - gridEl.scrollLeft <= 6) {
+          const lastIdx = cardsInGrid.length - 1;
+          if (activeSlideIdx !== lastIdx) setActiveSlide(lastIdx);
+          return;
+        }
+
+        const viewCenter = gridEl.scrollLeft + gridEl.clientWidth / 2;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        cardsInGrid.forEach((cardEl, i) => {
+          const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
+          const dist = Math.abs(cardCenter - viewCenter);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        });
+        if (bestIdx !== activeSlideIdx) setActiveSlide(bestIdx);
+      }
+
       function renderPair() {
         const group = groups[order[pos]];
         const colCount = Math.min(3, 1 + group.items.length);
+        activeSlideIdx = 0;
+        scrollLocked = false;
+        if (lockTimer) {
+          clearTimeout(lockTimer);
+          lockTimer = 0;
+        }
+
         counterEl.textContent = `Pair ${pos + 1} / ${order.length}`;
         gridEl.className = `look-grid cols-${colCount}`;
 
         const sharedReadings = [...new Set(group.items.map(it => it.rel.s).filter(Boolean))];
         const anchorShared = sharedReadings.length ? sharedReadings[0] : "";
+
+        compareStripEl.innerHTML = renderCompareStripHtml(group, sharedReadings, 0, ctx);
 
         const htmlParts = [
           renderInDeckCompareCard(group.anchorCard, group.anchorIdx, {
@@ -958,6 +1165,8 @@
         });
 
         gridEl.innerHTML = htmlParts.join("");
+        gridEl.scrollLeft = 0;
+        setActiveSlide(0);
       }
 
       function step(delta) {
@@ -978,6 +1187,23 @@
         pos = 0;
         renderPair();
       });
+
+      compareStripEl.addEventListener("click", e => {
+        const btn = e.target.closest("[data-compare-idx]");
+        if (!btn) return;
+        const idx = Number(btn.dataset.compareIdx);
+        if (Number.isInteger(idx)) {
+          scrollToSlide(idx);
+        }
+      });
+
+      gridEl.addEventListener("scroll", () => {
+        if (slideScrollRaf) cancelAnimationFrame(slideScrollRaf);
+        slideScrollRaf = requestAnimationFrame(() => {
+          slideScrollRaf = 0;
+          syncSlideFromScroll();
+        });
+      }, { passive: true });
 
       spotBtn.addEventListener("click", () => {
         ctx.openMode("test", "spot");
@@ -1011,6 +1237,14 @@
         if (activeLookKeyHandler) {
           window.removeEventListener("keydown", activeLookKeyHandler);
           activeLookKeyHandler = null;
+        }
+        if (slideScrollRaf) {
+          cancelAnimationFrame(slideScrollRaf);
+          slideScrollRaf = 0;
+        }
+        if (lockTimer) {
+          clearTimeout(lockTimer);
+          lockTimer = 0;
         }
       };
     },
