@@ -1,0 +1,1033 @@
+/* ============ Study Mode: Swipe SRS (#03 Pocket Deck) ============
+ * Scoped under .srs-wrap so Classic Drill and other modes remain untouched.
+ * Zero-CLS guarantee: fixed card height (--srs-card-h), fixed action slot
+ * height, and reserved toast slot prevent layout shifts on 3D flip & rating.
+ */
+
+.srs-wrap {
+  --srs-card-h: 456px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* ============ Floating Liquid Glass HUD ============ */
+.srs-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.srs-hud-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.srs-hud-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.srs-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.srs-stat-pill.is-neutral {
+  background: var(--card-2);
+  color: var(--ink-muted);
+  border: 1px solid var(--card-border);
+}
+
+.srs-hud-progress {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.srs-bar-track {
+  position: relative;
+  flex: 1 1 140px;
+  min-width: 100px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--card-2);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+  display: flex;
+}
+
+.srs-bar-mastered {
+  height: 100%;
+  background: var(--tint-emerald-ink);
+  transition: width 0.28s ease;
+}
+
+:root[data-theme="dark"] .srs-bar-mastered {
+  background: #34d399;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .srs-bar-mastered {
+    background: #34d399;
+  }
+}
+
+.srs-bar-learning {
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.78;
+  transition: width 0.28s ease;
+}
+
+.srs-bar-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.srs-bar-label strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ============ Stacked 3-Layer Pocket Card Stage ============ */
+.srs-stage {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.srs-deck-stack {
+  position: relative;
+  width: 100%;
+  padding-bottom: 14px;
+}
+
+.srs-depth {
+  position: absolute;
+  height: var(--srs-card-h);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--card-border);
+  pointer-events: none;
+}
+
+.srs-depth-2 {
+  left: 20px;
+  right: 20px;
+  top: 14px;
+  background: var(--card-stack);
+  opacity: 0.76;
+  z-index: 0;
+}
+
+.srs-depth-1 {
+  left: 10px;
+  right: 10px;
+  top: 7px;
+  background: var(--card-2);
+  box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.22);
+  z-index: 1;
+}
+
+.srs-perspective {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: var(--srs-card-h);
+  perspective: 1600px;
+}
+
+.srs-drag-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center 70%;
+  will-change: transform;
+  touch-action: pan-y;
+}
+
+.srs-drag-layer.is-snapping {
+  transition: transform 0.24s cubic-bezier(0.2, 0.86, 0.3, 1);
+}
+
+.srs-drag-layer.is-entering {
+  animation: srsCardIn 0.22s cubic-bezier(0.2, 0.86, 0.3, 1);
+}
+
+@keyframes srsCardIn {
+  from {
+    opacity: 0.65;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Swipe feedback pills (never mirrored since they live outside rotateY) */
+.srs-swipe-badge {
+  position: absolute;
+  top: 20px;
+  z-index: 6;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-family: var(--latin);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: transform 0.12s ease;
+  box-shadow: var(--shadow-glass);
+}
+
+.srs-swipe-badge.is-again {
+  left: 20px;
+  background: var(--tint-rose-bg);
+  color: var(--tint-rose-ink);
+  border: 1.5px solid var(--tint-rose-ink);
+}
+
+.srs-swipe-badge.is-good {
+  right: 20px;
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald-ink);
+  border: 1.5px solid var(--tint-emerald-ink);
+}
+
+.srs-swipe-badge.is-armed {
+  transform: scale(1.04);
+}
+
+/* 3D Flip Card Body (Fixed Height, Zero CLS) */
+.srs-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.3, 0.85, 0.35, 1);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.srs-card.is-instant {
+  transition: none !important;
+}
+
+.srs-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.srs-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.srs-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: var(--radius-card);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.srs-face::before {
+  content: "";
+  display: block;
+  flex: 0 0 6px;
+  width: 100%;
+  background: var(--cat-bg);
+  border-bottom: 1px solid var(--cat-border);
+}
+
+.srs-face-back {
+  transform: rotateY(180deg);
+}
+
+/* ============ Front Face ============ */
+.srs-front-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.srs-face-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.srs-deck-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--card-2);
+  border: 1px solid var(--card-border);
+  color: var(--ink-muted);
+  font-family: var(--jp);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  max-width: 72%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srs-deck-tag .srs-num {
+  font-family: var(--latin);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.srs-front-center {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 0;
+}
+
+.srs-glyph {
+  font-family: var(--jp);
+  font-size: clamp(98px, 21vw, 140px);
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.srs-glyph.is-two {
+  font-size: clamp(74px, 17vw, 108px);
+  letter-spacing: -0.02em;
+}
+
+.srs-clues {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.srs-clue-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--card-2);
+  border: 1px solid var(--card-border);
+  color: var(--ink-muted);
+  font-family: var(--jp);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.srs-front-foot {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* ============ Back Face ============ */
+.srs-back-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 13px 20px 14px;
+  gap: 9px;
+}
+
+.srs-back-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.srs-back-glyph {
+  flex: 0 0 auto;
+  min-width: 54px;
+  height: 54px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 1px solid var(--card-border);
+  display: grid;
+  place-items: center;
+  font-family: var(--jp);
+  font-size: 33px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.srs-back-glyph.is-two {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+}
+
+.srs-back-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.srs-back-main {
+  font-family: var(--latin);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.srs-back-main.is-kana {
+  font-size: 23px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.srs-back-main.is-kana.is-long {
+  font-size: 18px;
+}
+
+.srs-back-sub {
+  font-family: var(--latin);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.srs-back-sub .srs-rad {
+  font-family: var(--jp);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.srs-back-no {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--card-2);
+  border: 1px solid var(--card-border);
+  font-family: var(--latin);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scrollable body inside locked-height back face */
+.srs-back-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  user-select: text;
+}
+
+/* Kanji readings block */
+.srs-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px;
+}
+
+.srs-reading-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--card-2);
+  border: 1px solid var(--rule-soft);
+  min-width: 0;
+}
+
+.srs-reading-label {
+  flex: 0 0 auto;
+  font-family: var(--jp);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-soft-ink);
+  letter-spacing: 0.06em;
+}
+
+.srs-reading-val {
+  font-family: var(--jp);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+/* Kana facts & gojuon */
+.srs-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.srs-fact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--card-2);
+  border: 1px solid var(--rule-soft);
+}
+
+.srs-fact-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.srs-fact-label {
+  flex: 0 0 auto;
+  font-family: var(--jp);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0.05em;
+}
+
+.srs-fact-val {
+  font-family: var(--jp);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.srs-fact-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.srs-fact-right .map {
+  height: 20px;
+  width: auto;
+  flex: none;
+  display: block;
+}
+
+.srs-fact-right .map .on {
+  fill: var(--ghost);
+}
+
+.srs-fact-right .map .here {
+  fill: var(--accent);
+}
+
+.srs-fact-right .mmark {
+  font-family: var(--jp);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.srs-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--card-2);
+  border-left: 3px solid var(--cat-accent);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* Example words list */
+.srs-section-label {
+  font-family: var(--latin);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 0 0 3px;
+}
+
+.srs-vocab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.srs-vocab-row {
+  display: grid;
+  grid-template-columns: minmax(68px, auto) minmax(76px, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border-bottom: 1px dotted var(--rule-soft);
+  line-height: 1.3;
+}
+
+.srs-vocab-row:last-child {
+  border-bottom: none;
+}
+
+.srs-vocab-w {
+  font-family: var(--jp);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.srs-vocab-r {
+  font-family: var(--jp);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.srs-vocab-r.is-kana {
+  font-family: var(--latin);
+  font-size: 12.5px;
+}
+
+.srs-vocab-m {
+  font-family: var(--latin);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cumulative KanjiVG stroke strip on back face */
+.srs-strokes-block {
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.srs-strip {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--card-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+
+.srs-strip .cell {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  padding: 2px;
+  position: relative;
+}
+
+.srs-strip.is-compact {
+  justify-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.srs-strip.is-compact .cell {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}
+
+.srs-strip .cell + .cell {
+  border-left: 1px dotted var(--rule-soft);
+}
+
+/* ============ Reveal-Then-Rate Action Slot (Fixed Height, Zero CLS) ============ */
+.srs-action-slot {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  height: 62px;
+  display: flex;
+  align-items: center;
+}
+
+.srs-reveal-btn {
+  width: 100%;
+  min-height: 54px;
+  height: 56px;
+  padding: 10px 20px;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 10px;
+}
+
+.srs-reveal-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme="dark"] .srs-reveal-kbd {
+  background: rgba(8, 32, 66, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .srs-reveal-kbd {
+    background: rgba(8, 32, 66, 0.22);
+  }
+}
+
+.srs-rate-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.srs-rate-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  height: 58px;
+  padding: 6px 10px;
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  font-family: var(--latin);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.srs-rate-btn:hover {
+  filter: brightness(0.97);
+}
+
+:root[data-theme="dark"] .srs-rate-btn:hover {
+  filter: brightness(1.12);
+}
+
+.srs-rate-btn:active {
+  transform: scale(0.97);
+}
+
+.srs-rate-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.srs-rate-btn[data-rating="again"] {
+  background: var(--tint-rose-bg);
+  color: var(--tint-rose-ink);
+  border-color: color-mix(in srgb, var(--tint-rose-ink) 26%, transparent);
+}
+
+.srs-rate-btn[data-rating="hard"] {
+  background: var(--tint-amber-bg);
+  color: var(--tint-amber-ink);
+  border-color: color-mix(in srgb, var(--tint-amber-ink) 26%, transparent);
+}
+
+.srs-rate-btn[data-rating="good"] {
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald-ink);
+  border-color: color-mix(in srgb, var(--tint-emerald-ink) 26%, transparent);
+}
+
+.srs-rate-btn[data-rating="easy"] {
+  background: var(--tint-blue-bg);
+  color: var(--tint-blue-ink);
+  border-color: color-mix(in srgb, var(--tint-blue-ink) 26%, transparent);
+}
+
+.srs-rate-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.srs-rate-key {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.srs-rate-int {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============ Live Toast Slot & Cross-Mode Links ============ */
+.srs-toast-slot {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.srs-toast {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+  max-width: 100%;
+  text-align: center;
+  padding: 7px 14px;
+}
+
+.srs-toast.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.srs-toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+}
+
+.srs-toast[data-tone="again"] .srs-toast-dot {
+  background: var(--tint-rose-ink);
+}
+
+.srs-toast[data-tone="hard"] .srs-toast-dot {
+  background: var(--tint-amber-ink);
+}
+
+.srs-toast[data-tone="good"] .srs-toast-dot {
+  background: var(--tint-emerald-ink);
+}
+
+.srs-toast[data-tone="easy"] .srs-toast-dot {
+  background: var(--tint-blue-ink);
+}
+
+.srs-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.srs-kbd-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.srs-kbd-hint kbd {
+  font-family: var(--latin);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--glass-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+/* ============ Mobile 390px Responsive Layout ============ */
+@media (max-width: 560px) {
+  .srs-wrap {
+    --srs-card-h: 368px;
+    gap: 8px;
+  }
+
+  .srs-hud {
+    padding: 8px 12px;
+    border-radius: 18px;
+    gap: 6px;
+  }
+
+  .srs-hud-progress {
+    gap: 8px;
+  }
+
+  .srs-deck-stack {
+    padding-bottom: 10px;
+  }
+
+  .srs-depth-2 {
+    top: 10px;
+  }
+
+  .srs-depth-1 {
+    top: 5px;
+  }
+
+  .srs-front-inner {
+    padding: 12px 15px 12px;
+  }
+
+  .srs-back-inner {
+    padding: 11px 14px 11px;
+    gap: 7px;
+  }
+
+  .srs-back-head {
+    padding-bottom: 7px;
+  }
+
+  .srs-back-glyph {
+    min-width: 44px;
+    height: 44px;
+    font-size: 27px;
+  }
+
+  .srs-back-glyph.is-two {
+    font-size: 21px;
+  }
+
+  .srs-back-main {
+    font-size: 17px;
+  }
+
+  .srs-back-main.is-kana {
+    font-size: 19px;
+  }
+
+  .srs-readings {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .srs-reading-row {
+    padding: 4px 8px;
+  }
+
+  .srs-vocab-row {
+    grid-template-columns: minmax(58px, auto) minmax(62px, auto) minmax(0, 1fr);
+    gap: 6px;
+    padding: 3px 4px;
+  }
+
+  .srs-vocab-w {
+    font-size: 14px;
+  }
+
+  .srs-strip.is-compact .cell {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Locked mobile action slot height (2x2 grid of 54px pills + 8px gap = 116px) -> 0px CLS */
+  .srs-action-slot {
+    height: 116px;
+    align-items: center;
+  }
+
+  .srs-rate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .srs-rate-btn {
+    min-height: 54px;
+    height: 54px;
+    border-radius: 16px;
+  }
+
+  .srs-kbd-hint {
+    display: none;
+  }
+}
