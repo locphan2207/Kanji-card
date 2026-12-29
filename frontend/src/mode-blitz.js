@@ -51,6 +51,24 @@
     return kind === "kana" ? String(card.hep || "").trim() : String(card.mean || "").trim();
   }
 
+  function setBlitzFocusActive(active) {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (active) {
+      document.documentElement.dataset.blitzActive = "true";
+    } else {
+      delete document.documentElement.dataset.blitzActive;
+    }
+  }
+
+  function scrollTopInstant() {
+    if (typeof root.scrollTo !== "function") return;
+    try {
+      root.scrollTo({ top: 0, behavior: "instant" });
+    } catch (e) {
+      root.scrollTo(0, 0);
+    }
+  }
+
   function readPersonalBest(deckId) {
     if (root.SRSStore && typeof root.SRSStore.getBlitzBest === "function") {
       return root.SRSStore.getBlitzBest(deckId);
@@ -176,6 +194,7 @@
       if (unmounted) return;
       phase = "launch";
       clearTimers();
+      setBlitzFocusActive(false);
 
       var best = readPersonalBest(deck.id);
       var promptMode = kind === "kana" ? "sound" : "meaning";
@@ -329,7 +348,8 @@
         var points = BASE_POINTS + bonusSteps * 10;
         score += points;
         updateHudStats();
-        showFeedback(true, "✓ +" + points + (combo >= 2 ? " · ×" + combo : ""));
+        showFeedback(true,
+          '<span class="blitz-feedback-text">✓ +' + points + (combo >= 2 ? " · ×" + combo : "") + '</span>');
       } else {
         combo = 0;
         var key = String(currentCard.no);
@@ -341,7 +361,9 @@
         var ans = cardAnswer(currentCard, kind);
         updateHudStats();
         showFeedback(false,
-          '✕ <span class="blitz-feedback-glyph">' + esc(glyph) + '</span> = ' + esc(ans));
+          '<span class="blitz-feedback-mark">✕</span>' +
+          '<span class="blitz-feedback-glyph">' + esc(glyph) + '</span>' +
+          '<span class="blitz-feedback-text">= ' + esc(ans) + '</span>');
       }
 
       paintQuestion();
@@ -352,6 +374,7 @@
 
       clearTimers();
       phase = "active";
+      setBlitzFocusActive(true);
       score = 0;
       hits = 0;
       attempts = 0;
@@ -379,7 +402,10 @@
                 '</span>' +
                 '<span class="blitz-combo-pill" data-blitz-combo aria-label="Current combo">×0</span>' +
               '</div>' +
-              '<button class="pill-btn ghost blitz-end-btn" type="button" data-action="end-early">End Early</button>' +
+              '<button class="pill-btn ghost blitz-end-btn" type="button" data-action="end-early" aria-label="End Blitz run early">' +
+                '<span class="blitz-end-full">End Early</span>' +
+                '<span class="blitz-end-short" aria-hidden="true">End</span>' +
+              '</button>' +
             '</div>' +
             '<div class="blitz-progress-track" role="progressbar" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="' + totalSeconds + '" aria-valuenow="' + totalSeconds + '" data-blitz-progress>' +
               '<div class="blitz-progress-fill" data-blitz-progress-fill></div>' +
@@ -431,13 +457,17 @@
 
       paintQuestion();
       updateHudTimer();
-      tickIntervalId = root.setInterval(updateHudTimer, TICK_MS);
+      scrollTopInstant();
+      if (!unmounted && phase === "active") {
+        tickIntervalId = root.setInterval(updateHudTimer, TICK_MS);
+      }
     }
 
     function finishRun() {
       if (unmounted || phase !== "active") return;
       phase = "summary";
       clearTimers();
+      setBlitzFocusActive(false);
 
       var accuracy = attempts > 0 ? Math.round((hits / attempts) * 100) : 0;
       var isNewBest = savePersonalBest(deck.id, score);
@@ -577,6 +607,7 @@
       if (unmounted) return;
       unmounted = true;
       clearTimers();
+      setBlitzFocusActive(false);
       root.removeEventListener("keydown", onKeyDown);
       ui = {};
       if (activeUnmount === cleanup) {
@@ -592,6 +623,7 @@
     if (typeof activeUnmount === "function") {
       activeUnmount();
     }
+    setBlitzFocusActive(false);
   }
 
   root.StudyModes.blitz = {
