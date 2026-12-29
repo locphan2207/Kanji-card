@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-mode="study">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,20 +28,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap">
 <link rel="stylesheet" href="src/styles.css">
-<!-- The colour the phone paints its own chrome, so the desk carries on past the page.
-     It is the desk's top stop; app.js restates it whenever the room changes. -->
-<meta name="theme-color" id="themeColor" content="#D6D1C4">
-<!-- Before first paint, and so before the stylesheet has decided anything: a remembered
-     choice has to be on <html> already, or a dark room opens as a flash of a light one.
-     That is the theme's reason and the theme's alone — nothing is on screen to animate
-     until app.js has drawn the chooser, so a remembered `data-motion` could perfectly
-     well be set down there. It is here because the two are one kind of thing, and a pair
-     of remembered choices restored in two different places is how one of them ends up
-     restored in neither. Everything else about either switch is in app.js; this is only
-     the part that cannot wait for a script at the end of the body. -->
+<!-- The colour the phone paints its own chrome, so the room carries on past the page.
+     It is the backdrop's top stop; app.js restates it whenever the room changes. -->
+<meta name="theme-color" id="themeColor" content="#dcebf7">
+<!-- Before first paint: restore remembered theme and motion choices on <html> so a dark
+     room never flashes light on load. Everything else about either switch lives in app.js. -->
 <script>
   (function () {
     var el = document.documentElement;
+    if (!el.dataset.mode) el.dataset.mode = "study";
     try {
       var t = localStorage.getItem("drill-card:theme");
       if (t === "light" || t === "dark") el.dataset.theme = t;
@@ -53,42 +48,83 @@
 </head>
 <body>
 
-<!-- Two switches on the wall of the room the cards are in, rather than anything on the
-     table. A theme changes the desk and the other switch changes how the cards get from
-     one place to another; neither is a property of the deck on the table, so both sit
-     off it and stay put across both screens. The lamp keeps the corner it has always
-     had, and the new one is set beside it. -->
-<div class="room">
-  <button class="sw" id="motion" type="button">
-    <span class="sw-mark" id="motionMark"></span>
-    <span class="sw-name" id="motionName"></span>
-  </button>
-  <button class="sw" id="lamp" type="button">
-    <span class="sw-mark" id="lampMark"></span>
-    <span class="sw-name" id="lampName"></span>
-  </button>
-</div>
+<!-- Unified Study Hub navigation shell:
+     Row 1: floating Liquid Glass top bar (Deck Switcher, Study/Test toggle, motion & room switches).
+     Row 2: contextual sub-mode pill strip shown whenever a deck is open. -->
+<header class="hub-nav" id="hubNav">
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="deck-pill" id="deckSwitcher" type="button" aria-expanded="true"
+              aria-label="Open deck chooser">
+        <span class="deck-pill-mark" aria-hidden="true">字</span>
+        <span class="deck-pill-label" id="deckSwitcherLabel">Decks</span>
+        <span class="deck-pill-caret" aria-hidden="true">▾</span>
+      </button>
+    </div>
+
+    <div class="mode-seg" role="tablist" aria-label="Study or Test mode">
+      <button class="mode-tab" id="tabStudy" type="button" role="tab"
+              data-primary="study" aria-selected="true">
+        <span class="mode-mark" aria-hidden="true">習</span>
+        <span class="mode-label">Study <span class="mode-sep" aria-hidden="true">·</span> Drill</span>
+      </button>
+      <button class="mode-tab" id="tabTest" type="button" role="tab"
+              data-primary="test" aria-selected="false">
+        <span class="mode-mark" aria-hidden="true">試</span>
+        <span class="mode-label">Test <span class="mode-sep" aria-hidden="true">·</span> Quiz</span>
+      </button>
+    </div>
+
+    <div class="room">
+      <button class="sw" id="motion" type="button">
+        <span class="sw-mark" id="motionMark" aria-hidden="true"></span>
+        <span class="sw-name" id="motionName"></span>
+      </button>
+      <button class="sw" id="lamp" type="button">
+        <span class="sw-mark" id="lampMark" aria-hidden="true"></span>
+        <span class="sw-name" id="lampName"></span>
+      </button>
+    </div>
+  </div>
+
+  <nav class="submode-wrap" id="submodeWrap" hidden aria-label="Sub-modes">
+    <div class="submode-bar" id="submodeBar" role="tablist" aria-label="Study modes"></div>
+  </nav>
+</header>
 
 <!-- Shown until a deck is picked; each deck is a separate download. -->
-<div class="chooser" id="chooser">
+<section class="chooser" id="chooser" aria-labelledby="chooserTitle">
   <div class="chooser-box">
-    <p class="chooser-kicker">かなドリル・漢字ドリル</p>
-    <h1 class="chooser-title">Pick a deck</h1>
-    <p class="chooser-sub">The whole syllabary, and every kanji the JLPT lists place —
-      the jōyō set and 388 more. The deck is shuffled every time you start one.</p>
+    <div class="chooser-hero">
+      <p class="chooser-kicker">かなドリル・漢字ドリル</p>
+      <h1 class="chooser-title" id="chooserTitle">Pick a deck</h1>
+      <p class="chooser-sub">The whole kana syllabary and all 2,524 JLPT kanji from N5 to N1,
+        with stroke order, readings, and example compounds. Free, offline-ready, no sign-up.</p>
+
+      <div class="intent-bar" role="group" aria-label="Default mode when opening a deck">
+        <span class="intent-label">Open selected deck in:</span>
+        <div class="intent-seg">
+          <button class="intent-btn" id="intentStudy" type="button"
+                  data-intent="study" aria-pressed="true">
+            <span class="mode-mark" aria-hidden="true">習</span> Study
+          </button>
+          <button class="intent-btn" id="intentTest" type="button"
+                  data-intent="test" aria-pressed="false">
+            <span class="mode-mark" aria-hidden="true">試</span> Test
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="groups" id="groupList"></div>
-    <p class="chooser-note" id="chooserNote"></p>
+    <p class="chooser-note" id="chooserNote" aria-live="polite"></p>
   </div>
-</div>
+</section>
 
 <!-- Two kinds of card, because they ask different questions. A kanji card asks which
      reading each compound uses, and needs a front dense enough to ask it. A kana card
      asks only what one character sounds like, so its front is the character and how to
-     write it; everything else is the answer, and the answer is on the back.
-
-     The band at the head of each face is the one thing all four faces share: the 和柄
-     the deck's box is printed with, so a card in the hand says which box it came out
-     of. It is stock, not content, so it carries no text and is hidden from a reader. -->
+     write it; everything else is the answer, and the answer is on the back. -->
 <template id="tplKanji">
   <div class="face front">
     <div class="band wagara" aria-hidden="true"></div>
@@ -137,21 +173,20 @@
   <div class="stage" id="stage">
     <div class="drop" aria-hidden="true"></div>
     <div class="dealer" id="dealer">
-      <button class="card" id="card" aria-live="polite"
+      <button class="card" id="card" type="button" aria-live="polite"
               aria-label="Drill card. Activate to turn it over."></button>
     </div>
   </div>
 
   <div class="piles">
-    <button class="pile used" id="usedPile"
+    <button class="pile used" id="usedPile" type="button"
             aria-label="Discard pile. Activate to take the last card back.">
       <div class="stack"></div>
       <span class="mark">済</span>
-      <!-- the count is part of rendering a pile, so renderPile finds it inside the pile
-           rather than by an id of its own -->
       <span class="tag">済み <b>0</b></span>
     </button>
-    <button class="pile draw" id="drawPile" aria-label="Draw pile. Activate to draw a card.">
+    <button class="pile draw" id="drawPile" type="button"
+            aria-label="Draw pile. Activate to draw a card.">
       <div class="stack"></div>
       <span class="mark">山</span>
       <span class="tag">山札 <b>0</b></span>
@@ -161,9 +196,15 @@
 
 <div class="controls" id="controls" hidden>
   <div class="hint" id="hint"></div>
-  <button class="relevel" id="relevel">change deck</button>
+  <button class="relevel" id="relevel" type="button">change deck</button>
 </div>
+
+<!-- Dedicated mount stage for pluggable Study and Test sub-modes (Swipe SRS, Atlas,
+     Lookalikes, Cloze Quiz, 60s Blitz, Spot-Test). -->
+<main id="modeStage" class="mode-stage" hidden></main>
+
 <script src="data/decks.js"></script>
+<script src="src/srs.js"></script>
 <script src="src/app.js"></script>
 <!-- Cloudflare Web Analytics. The DNS records are DNS only, so traffic never passes
      through Cloudflare for it to insert this itself; it has to be on the page. It

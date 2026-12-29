@@ -1,10 +1,16 @@
 const $ = id => document.getElementById(id);
 const card = $("card"), stage = $("stage");
 const drawPile = $("drawPile"), usedPile = $("usedPile");
+const chooser = $("chooser"), groupList = $("groupList"), note = $("chooserNote");
+const table = $("table"), controls = $("controls"), modeStage = $("modeStage");
+const submodeWrap = $("submodeWrap"), submodeBar = $("submodeBar");
+const deckSwitcher = $("deckSwitcher"), deckSwitcherLabel = $("deckSwitcherLabel");
+const tabStudy = $("tabStudy"), tabTest = $("tabTest");
+const intentStudy = $("intentStudy"), intentTest = $("intentTest");
+
 /* Whether a move is flown across the table or simply made. Asked at the start of each
-   move rather than settled once at load, because the room has a switch for it now and it
-   can be thrown between one draw and the next. What it asks is at the foot of this file,
-   beside the lamp — the other switch on the same wall. */
+   move rather than settled once at load, because the room has a switch for it and it
+   can be thrown between one draw and the next. */
 const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
 const still = () => motionNow() === "none";
 
@@ -13,13 +19,58 @@ const okuri = s => s.replace(/^-/, "〜").replace(/\.(.+)$/, "（$1）");
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) {
   const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
+const escapeHtml = s => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 let CARDS = [], DECK = null, KIND = "kanji";
 let deck = [], used = [], current = -1, busy = false, flipped = false;
-/* Which deal is on the table. Only a reshuffle reads it: it is the one thing here that
-   outlives the click that started it by long enough for the table to have been given a
-   different deck underneath it. */
+/* Which deal is on the table. Reshuffle checks it so an in-flight gather never lands
+   after a different deck has been opened. */
 let hand = 0;
+
+/* ============ Unified Study Hub Mode Registry ============ */
+window.StudyModes = window.StudyModes || {};
+
+const PRIMARY_MODES = {
+  study: [
+    { id: "drill", mark: "札", label: "Classic Drill",
+      desc: "Tactile flashcards with stroke order, readings, and discard pile." },
+    { id: "srs", mark: "復", label: "Swipe SRS",
+      desc: "Spaced-repetition review deck with 4-step recall ratings." },
+    { id: "atlas", mark: "繋", label: "Atlas",
+      desc: "Explore shared radicals, phonetic families, and connected characters." },
+    { id: "lookalikes", mark: "似", label: "Lookalikes",
+      desc: "Compare visually similar characters side by side." },
+  ],
+  test: [
+    { id: "cloze", mark: "読", label: "Cloze Quiz",
+      desc: "Context reading quiz built from real example compounds." },
+    { id: "blitz", mark: "速", label: "60s Blitz",
+      desc: "Timed rapid-fire reading sprint with personal best tracking." },
+    { id: "spot", mark: "◎", label: "Spot-Test",
+      desc: "Distinguish confusable lookalikes under test conditions." },
+  ],
+};
+
+let primaryMode = "study";
+let activeSubMode = "drill";
+const lastSubMode = { study: "drill", test: "cloze" };
+let activeModeCleanup = null;
+let activeModeObj = null;
+
+function findPrimaryForSub(sub) {
+  if (PRIMARY_MODES.study.some(m => m.id === sub)) return "study";
+  if (PRIMARY_MODES.test.some(m => m.id === sub)) return "test";
+  return null;
+}
+
+function findModeMeta(sub) {
+  return [...PRIMARY_MODES.study, ...PRIMARY_MODES.test].find(m => m.id === sub) || null;
+}
 
 /* Two card shapes, kept as templates rather than one live node, because a deck is all
    one kind and the table only ever holds cards from one deck. */
@@ -34,9 +85,7 @@ function cardNode() {
 
 /* One cell of the practice strip: a grey ghost of the finished character with the
    cumulative build painted over it. `tx` places each stroke as (dx, dy, scale), which is
-   how a two-kana card draws きゃ as one drawing — き at size beside a small ゃ. The scale
-   goes to CSS as well as to the transform, so the pen stays the same width at both
-   sizes instead of thinning out with the glyph. */
+   how a two-kana card draws きゃ as one drawing — き at size beside a small ゃ. */
 function cell(paths, tx, n) {
   const d = ss => ss.map((s, i) => {
     const t = tx && tx[i];
@@ -87,20 +136,17 @@ function paintKanji(root, c) {
 
 /* The gojuon table's shape: which of the fifty cells the syllabary actually filled.
    や never took い or え, わ kept only あ and を, and ん sits outside the table. */
-const GOJUON = [        // あ か さ た な は ま や ら わ, each read as あいうえお
+const GOJUON = [
   [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 1, 1, 1, 1],
   [1, 1, 1, 1, 1], [1, 1, 1, 1, 1], [1, 0, 1, 0, 1], [1, 1, 1, 1, 1], [1, 0, 0, 0, 1],
 ];
 
-/* A thumbnail of that table with this card's cell inked, drawn beside the row that names
-   the position in words — seeing where か sits lands differently from reading "か行 あ段".
-   The table is printed in columns running right to left, so a 行 is a column, not a row. */
 function gojuon(c) {
-  const S = 3, G = 1;                   // cell and gap, in viewBox units
+  const S = 3, G = 1;
   let out = "";
   for (let dan = 0; dan < 5; dan++) {
     for (let col = 0; col <= 10; col++) {
-      const gyou = 10 - col;            // column 0 is ん, then わ ら や … あ
+      const gyou = 10 - col;
       const there = col === 0 ? dan === 0 : GOJUON[gyou][dan];
       if (!there) continue;
       const here = c.map === "n" ? col === 0 && dan === 0
@@ -109,23 +155,15 @@ function gojuon(c) {
         ` x="${col * (S + G)}" y="${dan * (S + G)}"/>`;
     }
   }
-  // One <svg> rather than a grid of elements: at phone width a 0.8cqw grid track rounds
-  // up to the next pixel, and five of those made the row tall enough to push the word
-  // list off the bottom of the card. A viewBox scales exactly.
   return `<svg class="map" viewBox="0 0 ${11 * (S + G) - G} ${5 * (S + G) - G}"` +
     ` aria-hidden="true">${out}</svg>` +
     (c.mark ? `<span class="mmark">${c.mark}</span>` : "");
 }
 
-/* The front is the character and how to write it, and nothing else. Everything a kana
-   card used to carry here — the example words, the kana it is confused with — is the
-   answer to the question the front is asking, and the back already had all of it. */
 function paintKana(root, c) {
   const q = s => root.querySelector(s);
   const two = c.c.length > 1;
   q(".front .no").textContent = c.no;
-  // one text run, not a span per character: きゃ is one unit, and the font already knows
-  // how big a small kana is beside a full one
   q(".kn-glyph").className = "kn-glyph" + (two ? " two" : "");
   q(".kn-glyph").textContent = c.c;
   q(".strip").innerHTML = c.paths.map((_, i) => cell(c.paths, c.tx, i + 1)).join("");
@@ -133,13 +171,10 @@ function paintKana(root, c) {
   q(".back .no").textContent = c.no;
   q(".kn-c").className = "kn-c" + (two ? " two" : "");
   q(".kn-c").textContent = c.c;
-  // sokuon and chouon are names rather than sounds, and too long to set at full size
   q(".kn-rom").className = "kn-rom" + (c.hep.length > 4 ? " long" : "");
   q(".kn-rom").textContent = c.hep;
   q(".kn-alt").textContent =
     [c.code, c.kun && `kunrei ${c.kun}`].filter(Boolean).join(" \u00b7 ");
-  // 元 and 小 are already spelled out by the なりたち fact, so only the lookalikes and
-  // the kanji they collide with are worth a row of their own.
   const sim = c.rel.filter(r => r.l === "似" || r.l === "漢");
   q(".kn-facts").innerHTML = c.facts.map(([label, value, hint]) =>
     `<div class="kn-fact"><b>${label}</b><span class="v">${value}</span>` +
@@ -173,17 +208,13 @@ function miniFace(idx, which) {
   const node = cardNode();
   paint(node, CARDS[idx]);
   const face = node.querySelector(which === "back" ? ".face.back" : ".face.front");
-  face.style.transform = "none";          // .back normally carries rotateY(180deg)
+  face.style.transform = "none";
   const wrap = document.createElement("div");
   wrap.className = "mini";
   wrap.appendChild(face);
   return wrap;
 }
 
-/* How many cards a pile is holding and which one is on top, which is the whole of what a
-   pile shows. The count is part of that and not a separate thing the caller remembers to
-   update — a reshuffle paints the two piles a dozen times while the deck is in the air
-   and the tags have to follow the layers exactly. */
 function renderPile(el, count, topIdx, which) {
   const stack = el.querySelector(".stack");
   stack.innerHTML = "";
@@ -206,17 +237,14 @@ function renderPiles() {
     ? "Draw pile is empty. Activate to finish with this card, shuffle the discards back"
       + " in and deal the next one."
     : `Draw pile, ${deck.length} cards. Activate to draw.`);
-  // Nothing has been finished with yet, so there is nothing to take back: the discard is
-  // a button that is simply not offered rather than one that does nothing when pressed.
   usedPile.disabled = !used.length;
   usedPile.setAttribute("aria-label", used.length
     ? `Discard pile, ${used.length} cards. Activate to take the last one back.`
     : "Discard pile is empty.");
-  // the third line only appears once there is something behind you to go back to
   $("hint").innerHTML = (empty
-    ? "the pile is out — click it to shuffle the discards back in and carry on"
-    : "click the pile or press <kbd>space</kbd> · <kbd>f</kbd> turns the card over") +
-    (used.length ? " · <kbd>z</kbd> takes the last card back" : "");
+    ? "The pile is out — click it to shuffle the discards back in and carry on"
+    : "Click the pile or press <kbd>Space</kbd> · <kbd>F</kbd> flips the card") +
+    (used.length ? " · <kbd>Z</kbd> takes the last card back" : "");
 }
 
 const flight = (from, to) => ({
@@ -256,7 +284,6 @@ function drawCard() {
     return;
   }
 
-  // 1 — the finished card is turned over onto the discard, landing readings-up
   if (outgoing >= 0) {
     const g = makeFlyer(box, outgoing);
     const f = flight(box, usedPile.getBoundingClientRect());
@@ -266,18 +293,17 @@ function drawCard() {
     ], { duration: 460, easing: "cubic-bezier(.4,0,.25,1)", fill: "forwards" })
       .finished.then(() => {
         g.remove();
-        used.push(outgoing);        // the pile grows only once the card has landed
+        used.push(outgoing);
         renderPiles();
       }).catch(() => g.remove());
   }
 
-  // 2 — the next card is already face-up on the pile, so it simply slides across
   setTimeout(() => {
     current = incoming;
     setFlipped(false);
     paint(card, CARDS[current]);
     card.classList.add("hidden");
-    renderPiles();                  // the pile loses its top card as that card leaves
+    renderPiles();
 
     const g = makeFlyer(box, incoming);
     const f = flight(box, drawPile.getBoundingClientRect());
@@ -293,17 +319,6 @@ function drawCard() {
   }, 150);
 }
 
-/* A draw, run backwards. The card in hand goes back on top of the draw pile it came off,
-   and the last card you finished with comes back off the discard — so a draw taken by
-   mistake, or a card turned over before you had really answered it, costs one click
-   rather than a lap of the whole deck.
-
-   It comes back readings-up, because that is how it was lying. The discard holds cards
-   readings-up and a card sliding off a pile does not turn over on the way, which is the
-   same rule that has drawing not flip; and going back to a card you have just finished
-   with is going back to look at its answer. Pressing f turns it over to the question
-   again. The card going the other way unflips for the same reason: the draw pile holds
-   cards front-up, so putting one back is exactly the turn that discarding it made. */
 function revertCard() {
   if (busy || !used.length) return;
   busy = true;
@@ -320,8 +335,6 @@ function revertCard() {
     return;
   }
 
-  // 1 — the card in hand is turned back over onto the draw pile, landing front-up and on
-  // top, so the next draw deals it again
   if (outgoing >= 0) {
     const g = makeFlyer(box, outgoing);
     const f = flight(box, drawPile.getBoundingClientRect());
@@ -331,19 +344,17 @@ function revertCard() {
     ], { duration: 460, easing: "cubic-bezier(.4,0,.25,1)", fill: "forwards" })
       .finished.then(() => {
         g.remove();
-        deck.unshift(outgoing);     // the pile grows only once the card has landed
+        deck.unshift(outgoing);
         renderPiles();
       }).catch(() => g.remove());
   }
 
-  // 2 — and the last finished card slides back off the discard, still readings-up: it is
-  // already lying that way there, so the flight carries rotateY(180deg) throughout
   setTimeout(() => {
     current = incoming;
     setFlipped(true);
     paint(card, CARDS[current]);
     card.classList.add("hidden");
-    renderPiles();                  // the discard loses its top card as that card leaves
+    renderPiles();
 
     const g = makeFlyer(box, incoming);
     const f = flight(box, usedPile.getBoundingClientRect());
@@ -359,45 +370,8 @@ function revertCard() {
   }, 150);
 }
 
-/* ============ the pile runs out ============
-   Everything you have finished with is turned over and becomes the pile you draw from
-   again, which is what a person does with a discard: put down the card in your hand,
-   pick the pile up, turn it over, shuffle it, set it down, and deal. So it is animated
-   as those things in that order, and one press of the pile is the whole of it.
-
-   The card in your hand goes first. It is the last card of the lap and you have finished
-   with it, so it belongs on the discard before the discard can become the deck — a pile
-   gathered around the card still in your hand would be everything you had seen except
-   the one you had just seen. It travels by the same flight a draw sends a finished card
-   on, to the same pile, landing readings-up.
-
-   That empties the table, so the last thing the reshuffle does is deal off the pile it
-   has just made. A full deck and nothing to study is not a state this table has, and it
-   is the reason the opening deal sends a card to the stage while the pile is still
-   landing rather than after.
-
-   Six cards stand in for the whole pile, as in the deal, and each carries its share of
-   the count across: the discard gives its share up as the card leaves and the draw pile
-   takes it as the card lands, so the difference is in the air, which is where the cards
-   are.
-
-   A gather cannot be honest at both ends. What leaves the discard is what is lying on
-   it, top card first; what the pile is left holding is whatever the shuffle decides. So
-   the pile shows the card that really landed on it right up to the riffle, and from
-   there it shows no top card at all — a pile being shuffled has none to show, and a pile
-   being dealt off has the dealt card covering it. The face it is left with is the one
-   the shuffle put there, uncovered by the card leaving for the stage. Nothing untrue is
-   on screen at rest. */
 const GATHER_N = 6, GATHER_GAP = 48;
 
-/* One card off the discard and onto the draw pile. Built on the pile it lands on and
-   animated back from the pile it left, like every other flight here.
-
-   It turns over on the way, because the discard lies readings-up and the draw pile lies
-   front-up — the same rule that has a draw not flip and a discard flip, applied to a
-   whole pile one card at a time. The turn is done by the time the card is a third of the
-   way across, so the second half of the flight shows the face the pile is about to be
-   holding rather than an edge. */
 function gatherFly(dest, f, idx, lean) {
   const g = makeFlyer(dest, idx);
   return g.animate([
@@ -410,11 +384,6 @@ function gatherFly(dest, f, idx, lean) {
     .finished.catch(() => {}).finally(() => g.remove());
 }
 
-/* The card in your hand, put down before anything is picked up. This is drawCard's first
-   half on its own — the same flight, the same pile, landing readings-up — and everything
-   it touches it touches now, synchronously, so that what is left to run is a flight and
-   nothing else. The index comes back rather than being pushed onto the discard here,
-   because by the time it lands the discard may belong to a different deck. */
 function finishLast() {
   const outgoing = current;
   if (outgoing < 0) return Promise.resolve(-1);
@@ -423,7 +392,7 @@ function finishLast() {
   const f = flight(box, usedPile.getBoundingClientRect());
   current = -1;
   card.classList.add("hidden");
-  setFlipped(false);              // the turn happens under the flyer, where it is not seen
+  setFlipped(false);
   return g.animate([
     { transform: P + `translate(0,0) scale(1) rotateY(${wasFlipped ? 180 : 0}deg)` },
     { transform: P + `translate(${f.dx}px,${f.dy}px) scale(${f.s})`
@@ -432,14 +401,6 @@ function finishLast() {
     .finished.catch(() => {}).finally(() => g.remove()).then(() => outgoing);
 }
 
-/* The discard crossing the table. The flyers are made at the moment each one leaves
-   rather than up front, so the one on its way is always the one painted over the rest —
-   a card waiting its turn on top of the discard would be showing a face that is two or
-   three cards down.
-
-   Each step asks whether it is still drawing to the table it started on: these paint
-   `pending`'s indices into the piles, and after a different deck has been dealt those
-   indices mean nothing, or nothing that exists. */
 function gather(pending, mine) {
   const N = pending.length, n = Math.min(GATHER_N, N);
   const dest = drawPile.getBoundingClientRect();
@@ -459,24 +420,11 @@ function gather(pending, mine) {
   })));
 }
 
-/* A riffle, drawn with the pile's own layers: the stack splits in two, the halves lean
-   apart, and the cards fall back one at a time rather than together. The cascade is most
-   of what a riffle looks like, and the packets falling alternately is the rest of it —
-   without that it is two halves rejoining, which is a cut.
-
-   composite:"add" lays this over the 1.5px step each layer already carries, so the pile
-   keeps its thickness while it is shuffled. A browser that does not understand it
-   riffles a flat pile, which is the whole of what it costs. */
 function riffle(dir, duration, delay) {
   const layers = [...drawPile.querySelectorAll(".layer")];
   if (!layers.length) return Promise.resolve();
-  // Far enough apart to read as two packets rather than one pile bulging: five cream
-  // rectangles 1.5px apart have no texture to riffle, so the separation is the only
-  // signal there is and it has to be taken.
   const spread = drawPile.getBoundingClientRect().width * .19;
   const half = Math.ceil(layers.length / 2), last = Math.max(layers.length - 1, 1);
-  // deepest card of one packet, deepest of the other, and up: 0,3,1,4,2 for a five-layer
-  // pile, which is the order a riffle actually drops them in
   const rank = i => i < half ? i * 2 : (i - half) * 2 + 1;
 
   return Promise.all(layers.map((l, i) => {
@@ -495,8 +443,6 @@ function riffle(dir, duration, delay) {
   }));
 }
 
-/* and set down: the pile is squared against the table once, which is what stops the
-   riffle rather than it simply ending. */
 function squareUp() {
   return drawPile.querySelector(".stack").animate([
     { transform: "translateY(-5px)" }, { transform: "translateY(1.5px)" },
@@ -504,14 +450,6 @@ function squareUp() {
   ], { duration: 200, easing: "cubic-bezier(.3,.8,.35,1)" }).finished.catch(() => {});
 }
 
-/* and dealt off, because the table cannot be left with a full deck on it and nothing to
-   study. This is drawCard's second half on its own: the top card slides across to the
-   stage, front-up, since that is how it is lying.
-
-   It is also what uncovers the pile. The face has been hidden since the riffle started,
-   and the flyer sets off from exactly the box the pile occupies, so the card underneath
-   is revealed by the card on top of it leaving — which is the one moment in a reshuffle
-   where showing a new top card needs nothing to cover the change. */
 function dealOne() {
   const incoming = deck.shift();
   current = incoming;
@@ -546,18 +484,14 @@ async function reshuffle() {
     return;
   }
 
-  // A reshuffle runs for a couple of seconds and the chooser is one click away for all
-  // of it, so every step asks whether the table it started on is still there: a gather
-  // that lands after a different deck has been dealt has to land on nothing rather than
-  // put the old deck back.
   const mine = hand;
   try {
     const last = await finishLast();
     if (mine !== hand) return;
     if (last >= 0) { used.push(last); renderPiles(); }
-    await settle(50);               // the pile is whole for a beat before it is picked up
+    await settle(50);
 
-    const pending = used;           // the pile being picked up, bottom card first
+    const pending = used;
     used = [];
     await gather(pending, mine);
     if (mine !== hand) return;
@@ -566,14 +500,14 @@ async function reshuffle() {
     await Promise.all([riffle(1, 280, 0), riffle(-1, 240, 280)]);
     if (mine !== hand) return;
 
-    deck = shuffle(pending);        // the pile is holding what the shuffle decided
+    deck = shuffle(pending);
     renderPiles();
-    squareUp();                     // the deal sets off into the tail of the square-up
+    squareUp();
     await settle(90);
     if (mine !== hand) return;
     await dealOne();
   } finally {
-    if (mine === hand) {            // a new deal has already set its own
+    if (mine === hand) {
       drawPile.classList.remove("shuffling");
       card.classList.remove("hidden");
       busy = false;
@@ -584,35 +518,21 @@ async function reshuffle() {
 drawPile.addEventListener("click", drawCard);
 usedPile.addEventListener("click", revertCard);
 card.addEventListener("click", () => setFlipped(!flipped));
+
+/* Classic Drill shortcuts fire ONLY when Classic Drill is the active view and focus is
+   not inside a form field, leaving Wave 2 modes free to handle their own keys. */
 addEventListener("keydown", e => {
-  if (chooser.hidden === false) return;
+  if (!chooser.hidden || activeSubMode !== "drill") return;
+  if (e.target && e.target.closest("input,textarea,select,[contenteditable]")) return;
   if (e.key === "f" || e.key === "F") { e.preventDefault(); return setFlipped(!flipped); }
   if (e.key === "z" || e.key === "Z") { e.preventDefault(); return revertCard(); }
-  // Any button that has focus is activated by space itself, so space must not fall
-  // through to a draw as well — the piles and the card, and equally `change deck` and
-  // the two switches in the room, which are buttons that are only ever reached by tab
-  // and would otherwise deal a card when pressed the one way they can be.
-  if (e.target.closest("button")) return;
+  if (e.target && e.target.closest("button")) return;
   if (e.key === " " || e.key === "Enter") { e.preventDefault(); drawCard(); }
 });
 
-/* ============ decks ============
-   One file per deck, fetched only when that deck is picked: the kanji half alone is
-   about 3MB of stroke paths and nobody studies five levels at once. They load through a
-   <script> tag rather than fetch() so the page still runs from file:// with no server,
-   which is the whole point of the data being static. Each file calls KANJI_DECK — the
-   name the loader has always had, kept so the generated kanji files stay untouched. */
-const chooser = $("chooser"), groupList = $("groupList"), note = $("chooserNote");
-const table = $("table"), controls = $("controls");
+/* ============ Decks & Static Loader ============ */
 const decks = {}, waiting = {};
-/* The name of each category in English. It is a label, not deck data — nothing on a
-   card changes — so it lives here rather than in the generated manifest. Only the
-   category is named: 清音 and 濁音 are classes of kana with no English name that is
-   shorter than a sentence, and the box already prints their romaji. */
 const GROUP_EN = { "ひらがな": "Hiragana", "カタカナ": "Katakana", "漢字": "Kanji" };
-/* Which of the three series a group is, as one hook for the stylesheet. Both things
-   that vary by category hang off it — the 和柄 ground printed on the box and the spot
-   ink the whole scope is mixed from — because they are the same fact said twice. */
 const GROUP_CAT = { "ひらがな": "hiragana", "カタカナ": "katakana", "漢字": "kanji" };
 
 window.KANJI_DECK = (id, cards) => {
@@ -633,61 +553,70 @@ function loadDeck(id) {
   });
 }
 
-/* A kanji level too large for one sitting is boxed as volumes, and each of its decks
-   names the level it belongs to as `set`. A name read off the shelf says both, 漢字 N1
-   part 3, and stays plain 漢字 N5 or ひらがな 清音 where there is nothing to add. */
 const deckName = d => [d.group, d.set !== d.label && d.set, d.label,
   d.set === d.label && d.rom].filter(Boolean).join(" ");
 
-/* A merged deck has no file of its own. It names the decks it gathers and is dealt from
-   their files, so the whole script can be drilled in one shuffle without a second copy
-   of the same cards on disk — and without fetching 清音 again to meet it inside 全部. */
 const parts = d => d.parts || [d.id];
 const held = d => parts(d).every(id => decks[id]);
 const loadCards = d => Promise.all(parts(d).map(loadDeck)).then(lists => lists.flat());
 
-function deal(cards, meta) {
+function resolveCardIdx(opts) {
+  if (!opts || !CARDS.length) return null;
+  if (Number.isInteger(opts.cardIdx) && opts.cardIdx >= 0 && opts.cardIdx < CARDS.length) {
+    return opts.cardIdx;
+  }
+  if (opts.cardNo != null) {
+    const idx = CARDS.findIndex(c => c.no === opts.cardNo || String(c.no) === String(opts.cardNo));
+    if (idx >= 0) return idx;
+  }
+  return null;
+}
+
+function pinDrillCard(targetIdx) {
+  if (!CARDS.length || targetIdx == null || targetIdx < 0 || targetIdx >= CARDS.length) return;
+  used = [];
+  busy = false;
+  hand++;
+  current = targetIdx;
+  deck = shuffle(CARDS.map((_, i) => i).filter(i => i !== current));
+  card.classList.remove("hidden");
+  setFlipped(false);
+  paint(card, CARDS[current]);
+  renderPiles();
+}
+
+function prepareDeck(cards, meta, opts) {
   CARDS = cards; DECK = meta; KIND = meta.kind;
   card.replaceChildren(faces(KIND));
   used = []; busy = false; hand++;
-  current = Math.floor(Math.random() * CARDS.length);
+  const pinned = resolveCardIdx(opts);
+  current = pinned != null ? pinned : Math.floor(Math.random() * CARDS.length);
   deck = shuffle(CARDS.map((_, i) => i).filter(i => i !== current));
   setFlipped(false);
   paint(card, CARDS[current]);
   renderPiles();
   $("relevel").textContent = `${deckName(meta)} · change deck`;
-  // On <body> rather than on .table: the card in flight is appended to the body, so a
-  // scope any tighter than this would have it change stock halfway to the pile.
   document.body.dataset.cat = GROUP_CAT[meta.group] || "";
-  // The tile of the 和柄 in the head band, stepping through the volumes exactly as the
-  // box's ground does — same series, same volume, same printing. It is the card's own
-  // cqw and not the box's, because a card is five times the width of a box and the two
-  // are each measured against themselves; what is carried across is the step, not the
-  // number. A box states its own --ps inline, so this one never reaches the chooser.
   document.body.style.setProperty("--ps", `${(1.5 + (meta.vol || 0) * .28).toFixed(2)}cqw`);
-  chooser.hidden = true; table.hidden = false; controls.hidden = false;
-  card.focus();
 }
 
-/* Opening a box. The lid comes off where the box is standing, the table takes its place,
-   and the deck it held flies over: most of it stacks up as the pile it will be drawn
-   from, and one card carries on to the stage. They overlap rather than queue, because
-   dealing the pile first left the top two-thirds of the screen empty for the length of
-   it, which reads as a broken layout rather than as a deal.
+function deal(cards, meta, opts) {
+  teardownActiveMode();
+  prepareDeck(cards, meta, opts);
+  primaryMode = "study";
+  activeSubMode = "drill";
+  lastSubMode.study = "drill";
+  chooser.hidden = true;
+  modeStage.hidden = true;
+  table.hidden = false;
+  controls.hidden = false;
+  syncNavigation();
+  window.scrollTo({ top: 0, behavior: "instant" });
+  card.focus({ preventScroll: true });
+}
 
-   The cards in flight are real cards. makeFlyer paints them with the same code the pile
-   and the table use, and they are the actual indices at the top of the shuffled deck, so
-   the card you watch land is the card that is there when it stops. Six of them, because
-   the pile is five layers deep and a sixth reads as "and the rest".
-
-   The flyers are sized to the pile and animated from the box rather than the other way
-   round: the pile is where they finish, and a flight that ends on its target's exact box
-   cannot land crooked however the viewport is sized. */
 const DEAL_N = 6;
 
-/* One flight: a real card, sized to where it lands and animated back from where it came,
-   because a flight that ends on its target's own box cannot land crooked however the
-   viewport is sized. */
 function fly(dest, f, idx, lean, duration, delay) {
   const g = makeFlyer(dest, idx);
   return g.animate([
@@ -702,13 +631,11 @@ function fly(dest, f, idx, lean, duration, delay) {
 function dealFromBox(cards, meta, from) {
   deal(cards, meta);
   if (still()) return;
-  busy = true;                      // no drawing out of a pile that has not landed yet
+  busy = true;
 
   const pileBox = drawPile.getBoundingClientRect();
   const cardBox = card.getBoundingClientRect();
   const stack = drawPile.querySelector(".stack");
-  // both are held back and revealed under the cards that land on them, so the swap is
-  // invisible: a flyer finishes on exactly the box the real thing occupies
   stack.style.visibility = "hidden";
   card.classList.add("hidden");
   table.classList.add("dealing");
@@ -716,13 +643,8 @@ function dealFromBox(cards, meta, from) {
   const toPile = flight(pileBox, from), toStage = flight(cardBox, from);
   const n = Math.min(DEAL_N, deck.length);
 
-  // The deck stacks up as the pile, each card leaving the box at its own angle. Dealt
-  // back to front — deck[0] is the pile's top card, so it has to be the last one down,
-  // or the card you watched land is not the card sitting there when it stops.
   const piled = Promise.all(Array.from({ length: n },
     (_, i) => fly(pileBox, toPile, deck[n - 1 - i], -7 + i * 2.4, 430, i * 60)));
-  // and one is dealt to the middle while the rest are still landing, so the stage is not
-  // an empty two-thirds of the screen for the length of the deal
   const dealt = fly(cardBox, toStage, current, -4, 520, 120);
 
   piled.finally(() => { stack.style.visibility = ""; });
@@ -733,67 +655,279 @@ function dealFromBox(cards, meta, from) {
   });
 }
 
-/* A deck is a box of cards, so it is drawn as one. Every box is the same size and
-   only the printing differs: a 和柄 ground per script over which the drill workbook's
-   block of type sits on a pasted label. The ground says which of the three series a
-   box belongs to from across the room; the label says everything else.
+/* ============ Navigation, Mode Switching & Mode Lifecycle ============ */
+function teardownActiveMode() {
+  if (typeof activeModeCleanup === "function") {
+    try { activeModeCleanup(); } catch (e) {}
+  }
+  if (activeModeObj && typeof activeModeObj.unmount === "function" &&
+      activeModeObj.unmount !== activeModeCleanup) {
+    try { activeModeObj.unmount(); } catch (e) {}
+  }
+  activeModeCleanup = null;
+  activeModeObj = null;
+  modeStage.innerHTML = "";
+}
 
-   Nothing on the box is invented. 第90–267番 is the run of card numbers the deck
-   actually holds, and because the three groups each tile their numbering with no
-   gaps, the boxes in a row read as volumes of one set — か and カ share a card
-   number, so ひらがな清音 and カタカナ清音 print the same range, which is the point. */
+function renderSubmodeBar() {
+  const list = PRIMARY_MODES[primaryMode] || PRIMARY_MODES.study;
+  submodeBar.setAttribute("aria-label",
+    primaryMode === "test" ? "Test modes" : "Study modes");
+  submodeBar.innerHTML = list.map(m => {
+    const selected = m.id === activeSubMode;
+    return `<button class="sub-pill" type="button" role="tab"` +
+      ` data-sub="${m.id}" aria-selected="${selected ? "true" : "false"}"` +
+      ` tabindex="${selected ? "0" : "-1"}">` +
+      `<span class="sub-pill-mark" aria-hidden="true">${m.mark}</span>` +
+      `<span>${escapeHtml(m.label)}</span></button>`;
+  }).join("");
+}
+
+function syncNavigation() {
+  document.documentElement.dataset.mode = primaryMode;
+
+  const isStudy = primaryMode === "study";
+  tabStudy.setAttribute("aria-selected", isStudy ? "true" : "false");
+  tabStudy.tabIndex = isStudy ? 0 : -1;
+  tabTest.setAttribute("aria-selected", isStudy ? "false" : "true");
+  tabTest.tabIndex = isStudy ? -1 : 0;
+
+  intentStudy.setAttribute("aria-pressed", isStudy ? "true" : "false");
+  intentTest.setAttribute("aria-pressed", isStudy ? "false" : "true");
+
+  const deckOpen = Boolean(DECK && chooser.hidden);
+  submodeWrap.hidden = !deckOpen;
+  if (deckOpen) {
+    deckSwitcherLabel.textContent = deckName(DECK);
+    deckSwitcher.setAttribute("aria-expanded", "false");
+    deckSwitcher.setAttribute("aria-label", `Change deck. Current deck: ${deckName(DECK)}`);
+    renderSubmodeBar();
+  } else {
+    deckSwitcherLabel.textContent = "Decks";
+    deckSwitcher.setAttribute("aria-expanded", "true");
+    deckSwitcher.setAttribute("aria-label",
+      DECK ? `Return to ${deckName(DECK)}` : "Deck chooser");
+  }
+}
+
+function renderModePlaceholder(sub) {
+  const meta = findModeMeta(sub) || { mark: "字", label: sub, desc: "" };
+  const srsKind = GROUP_CAT[DECK.group] || KIND;
+  const stats = window.SRSStore && typeof window.SRSStore.deckStats === "function"
+    ? window.SRSStore.deckStats(CARDS, srsKind) : null;
+  const badgeHtml = stats
+    ? `<span class="badge-blue">${stats.total} cards · ${stats.due} due</span>`
+    : `<span class="badge-blue">${CARDS.length} cards in ${escapeHtml(deckName(DECK))}</span>`;
+
+  modeStage.innerHTML =
+    `<section class="pocket-card empty-state" aria-live="polite">` +
+      `<div class="empty-state-mark" aria-hidden="true">${escapeHtml(meta.mark)}</div>` +
+      `<h2>${escapeHtml(meta.label)}</h2>` +
+      `<p>${escapeHtml(meta.desc || "This study mode will activate once its module is loaded.")}</p>` +
+      badgeHtml +
+      `<div class="empty-state-actions">` +
+        `<button class="pill-btn primary" type="button" data-action="to-drill">Open Classic Drill</button>` +
+        `<button class="pill-btn ghost" type="button" data-action="to-chooser">Browse all 24 decks</button>` +
+      `</div>` +
+    `</section>`;
+
+  const drillBtn = modeStage.querySelector('[data-action="to-drill"]');
+  const chooserBtn = modeStage.querySelector('[data-action="to-chooser"]');
+  if (drillBtn) drillBtn.addEventListener("click", () => switchMode("study", "drill"));
+  if (chooserBtn) chooserBtn.addEventListener("click", openChooser);
+}
+
+function switchMode(primary, sub, opts = {}) {
+  const inferred = sub ? findPrimaryForSub(sub) : null;
+  const nextPrimary = (primary === "study" || primary === "test")
+    ? primary : (inferred || primaryMode);
+  const nextSub = sub || lastSubMode[nextPrimary] || PRIMARY_MODES[nextPrimary][0].id;
+
+  primaryMode = nextPrimary;
+  activeSubMode = nextSub;
+  lastSubMode[nextPrimary] = nextSub;
+
+  if (!DECK || !chooser.hidden) {
+    syncNavigation();
+    return;
+  }
+
+  teardownActiveMode();
+  document.body.dataset.cat = GROUP_CAT[DECK.group] || "";
+  document.body.style.setProperty("--ps", `${(1.5 + (DECK.vol || 0) * .28).toFixed(2)}cqw`);
+  syncNavigation();
+
+  if (nextSub === "drill") {
+    modeStage.hidden = true;
+    table.hidden = false;
+    controls.hidden = false;
+    const pinned = resolveCardIdx(opts);
+    if (pinned != null) pinDrillCard(pinned);
+    return;
+  }
+
+  table.hidden = true;
+  controls.hidden = true;
+  modeStage.hidden = false;
+
+  const srsKind = GROUP_CAT[DECK.group] || KIND;
+  const ctx = {
+    cards: CARDS,
+    deck: DECK,
+    kind: KIND,
+    srsKind,
+    deckName: deckName(DECK),
+    decks: DECKS,
+    initialCardIdx: resolveCardIdx(opts),
+    still,
+    themeNow,
+    helpers: {
+      cell,
+      strokeStrip: c => c.paths.map((_, i) => cell(c.paths, c.tx || null, i + 1)).join(""),
+      gojuon,
+      kata,
+      okuri,
+      shuffle: arr => shuffle([...arr]),
+      escapeHtml,
+    },
+    openMode: (p, s, o) => switchMode(p, s, o),
+    openDeck: (deckId, o) => loadAndOpenDeck(deckId, o),
+    openChooser: () => openChooser(),
+    refreshStats: () => refreshDueBadges(),
+  };
+
+  const mod = window.StudyModes && window.StudyModes[nextSub];
+  if (mod && typeof mod.mount === "function") {
+    activeModeObj = mod;
+    activeModeCleanup = mod.mount(modeStage, ctx) || null;
+  } else {
+    renderModePlaceholder(nextSub);
+  }
+}
+
+function setPrimaryMode(nextPrimary) {
+  if (nextPrimary !== "study" && nextPrimary !== "test") return;
+  primaryMode = nextPrimary;
+  if (DECK && chooser.hidden) {
+    switchMode(primaryMode, lastSubMode[primaryMode]);
+  } else {
+    syncNavigation();
+  }
+}
+
+function loadAndOpenDeck(deckId, opts = {}) {
+  const d = DECKS.find(x => x.id === deckId);
+  if (!d) return Promise.reject(new Error(`Unknown deck: ${deckId}`));
+  return loadCards(d).then(cards => {
+    const targetPrimary = opts.primary || primaryMode;
+    const targetSub = opts.sub || (targetPrimary === "test" ? "cloze" : "drill");
+    if (targetPrimary === "study" && targetSub === "drill" && opts.from) {
+      dealFromBox(cards, d, opts.from);
+      const pinned = resolveCardIdx(opts);
+      if (pinned != null) pinDrillCard(pinned);
+      return;
+    }
+    teardownActiveMode();
+    prepareDeck(cards, d, opts);
+    chooser.hidden = true;
+    switchMode(targetPrimary, targetSub, opts);
+  });
+}
+
+function openChooser() {
+  teardownActiveMode();
+  hand++;
+  busy = false;
+  chooser.hidden = false;
+  table.hidden = true;
+  controls.hidden = true;
+  modeStage.hidden = true;
+  delete document.body.dataset.cat;
+  document.body.style.removeProperty("--ps");
+  note.textContent = "";
+  groupList.classList.remove("busy");
+  groupList.querySelectorAll(".slot.loading").forEach(el => el.classList.remove("loading"));
+  refreshDueBadges();
+  syncNavigation();
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+/* ============ 24-Deck Chooser (Stacked Pocket-Deck Tiles) ============ */
 const VOLUMES = "一二三四五六七八九";
 
-function deckBox(d, vol) {
+function refreshDueBadges() {
+  const hasRange = window.SRSStore && typeof window.SRSStore.rangeStats === "function";
+  DECKS.forEach(d => {
+    const badge = groupList.querySelector(`[data-due-for="${d.id}"]`);
+    if (!badge) return;
+    if (!hasRange) {
+      badge.hidden = true;
+      return;
+    }
+    const srsKind = GROUP_CAT[d.group] || d.kind;
+    const st = window.SRSStore.rangeStats(srsKind, d.lo, d.hi);
+    if (st && st.due > 0) {
+      badge.textContent = `${st.due} due`;
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+  });
+}
+
+function deckTile(d, vol) {
   const slot = document.createElement("div");
   slot.className = "slot";
 
-  // a three-character name sets smaller, and a kanji box prints no romaji so its
-  // name centres in the plate instead of sitting above one
-  const nm = "bx-nm" + (d.label.length > 2 ? " lng" : "") + (d.rom ? "" : " solo");
-  // 全部 gathers the volumes beside it rather than being the next one, so it is
-  // stamped 全 — a boxed set's omnibus is not volume five.
-  const seal = d.parts ? "全" : VOLUMES[vol] || vol + 1;
+  const seal = d.parts ? "全" : VOLUMES[vol] || String(vol + 1);
+  const subtitle = d.rom || (d.set ? `JLPT ${d.set}` : GROUP_EN[d.group] || "");
 
   const b = document.createElement("button");
-  b.className = "box";
-  // The pattern's scale steps through a series, so 拗音 is not the same object as 清音.
-  // In cqw rather than px, like everything else printed on a box: the ground is part of
-  // the drawing, and a wider box on a phone gets a larger tile, not more tiles.
-  b.style.setProperty("--ps", `${(8.33 + vol * 2.65).toFixed(2)}cqw`);
+  b.type = "button";
+  b.className = "deck-tile";
+  b.dataset.deckId = d.id;
   b.setAttribute("aria-label",
     `${d.group}${GROUP_EN[d.group] ? ` ${GROUP_EN[d.group]}` : ""} ` +
     `${d.set && d.set !== d.label ? `${d.set} ` : ""}` +
     `${d.label}${d.rom ? ` (${d.rom})` : ""}, ${d.n} cards, ` +
     `numbers ${d.lo} to ${d.hi}`);
-  // the two turned-away planes first, so the printed front paints over their edges
+
   b.innerHTML =
-    `<span class="bx-top"></span><span class="bx-side"></span>
-     <span class="bx-face">
-       <span class="bx-pat wagara"></span>
-       <span class="bx-series">${d.group}ドリル</span>
-       <span class="bx-plate">
-         <span class="${nm}">${d.label}</span>` +
-         (d.rom ? `<span class="bx-rom">${d.rom}</span>` : "") +
-        `<span class="bx-foot"><span>第${d.lo}–${d.hi}番</span><span>全${d.n}枚</span></span>
-       </span>
-       <span class="bx-flap"></span>
-       <span class="bx-seal">${seal}</span>
-     </span>`;
+    `<span class="tile-top">` +
+      `<span class="tile-count">${d.n}枚</span>` +
+      `<span class="tile-due" data-due-for="${escapeHtml(d.id)}" hidden></span>` +
+      `<span class="tile-seal" aria-hidden="true">${seal}</span>` +
+    `</span>` +
+    `<span class="tile-main">` +
+      `<span class="tile-name">${escapeHtml(d.label)}</span>` +
+      `<span class="tile-sub">${escapeHtml(subtitle)}</span>` +
+    `</span>` +
+    `<span class="tile-foot">` +
+      `<span>第${d.lo}–${d.hi}番</span>` +
+      `<span class="tile-arrow" aria-hidden="true">→</span>` +
+    `</span>`;
 
   b.addEventListener("click", () => {
     if (groupList.classList.contains("busy")) return;
     groupList.classList.add("busy");
-    slot.classList.add("loading");     // the lid comes off
-    note.textContent = held(d) ? "" : "shuffling the deck…";
-    // A deck already in hand resolves in the same tick, which would cut the lid off
-    // mid-flight. Hold the table back until the box has actually opened.
-    // where the box is standing, caught before the chooser gives way to the table
-    const from = b.querySelector(".bx-face").getBoundingClientRect();
-    Promise.all([loadCards(d), settle(still() ? 0 : 240)])
+    slot.classList.add("loading");
+    note.textContent = held(d) ? "" : "Loading deck…";
+    const from = b.getBoundingClientRect();
+    const openInStudy = primaryMode === "study";
+    Promise.all([loadCards(d), settle(still() || !openInStudy ? 0 : 140)])
       .then(([cards]) => {
         groupList.classList.remove("busy");
-        dealFromBox(cards, d, from);
+        slot.classList.remove("loading");
+        note.textContent = "";
+        if (openInStudy) {
+          dealFromBox(cards, d, from);
+        } else {
+          teardownActiveMode();
+          prepareDeck(cards, d);
+          chooser.hidden = true;
+          window.scrollTo({ top: 0, behavior: "instant" });
+          switchMode("test", "cloze");
+        }
       })
       .catch(err => {
         groupList.classList.remove("busy");
@@ -802,22 +936,12 @@ function deckBox(d, vol) {
       });
   });
 
-  const shade = document.createElement("span");
-  shade.className = "bx-shade";
-  slot.append(shade, b);
+  slot.appendChild(b);
   return slot;
 }
 
 function renderChooser() {
-  chooser.hidden = false; table.hidden = true; controls.hidden = true;
-  // each row prints its own series from here on, and each box its own tile
-  delete document.body.dataset.cat;
-  document.body.style.removeProperty("--ps");
-  note.textContent = "";
   groupList.innerHTML = "";
-  // A shelf per script, and a shelf per kanji level: once N1 is seven volumes, one
-  // 漢字 row would run the levels together into thirteen boxes. The shelf is
-  // still printed in its series' ground; only its name is the level.
   const groups = [];
   DECKS.forEach(d => {
     const name = d.set || d.group;
@@ -825,48 +949,88 @@ function renderChooser() {
     if (!g) groups.push(g = { name, series: d.group, decks: [] });
     g.decks.push(d);
   });
+
   groups.forEach(g => {
-    const row = document.createElement("div");
+    const row = document.createElement("section");
     row.className = "group";
     row.dataset.cat = GROUP_CAT[g.series] || "";
-    const name = document.createElement("div");
-    name.className = "group-name";
-    name.innerHTML = `<span>${g.name}</span>` +
-      (GROUP_EN[g.series] ? `<span class="en">${GROUP_EN[g.series]}</span>` : "");
+    const enLabel = g.series === "漢字" ? "JLPT Kanji" : (GROUP_EN[g.series] || "");
+    const totalCards = g.decks.reduce((acc, d) => d.parts ? acc : acc + d.n, 0) ||
+      g.decks[g.decks.length - 1].n;
+    const deckCountText = g.decks.length > 1 ? `${g.decks.length} decks · ` : "";
+
+    const head = document.createElement("div");
+    head.className = "group-head";
+    head.innerHTML =
+      `<div class="group-title">` +
+        `<span class="group-jp">${escapeHtml(g.name)}</span>` +
+        `<span class="group-en">${escapeHtml(enLabel)}</span>` +
+      `</div>` +
+      `<span class="group-meta">${deckCountText}${totalCards} cards</span>`;
+
     const list = document.createElement("div");
     list.className = "levels";
-    // The index within a group is the volume number, and the step of its pattern. It is
-    // written back onto the deck because the card wears the same ground its box does,
-    // and deal() is handed the deck rather than the box it was picked from.
-    g.decks.forEach((d, vol) => { d.vol = vol; list.appendChild(deckBox(d, vol)); });
-    row.append(name, list);
+    g.decks.forEach((d, vol) => {
+      d.vol = vol;
+      list.appendChild(deckTile(d, vol));
+    });
+
+    row.append(head, list);
     groupList.appendChild(row);
+  });
+
+  openChooser();
+}
+
+/* ============ Top Bar & Sub-Mode Events ============ */
+deckSwitcher.addEventListener("click", () => {
+  if (chooser.hidden) {
+    openChooser();
+  } else if (DECK) {
+    chooser.hidden = true;
+    switchMode(primaryMode, lastSubMode[primaryMode]);
+  }
+});
+
+tabStudy.addEventListener("click", () => setPrimaryMode("study"));
+tabTest.addEventListener("click", () => setPrimaryMode("test"));
+intentStudy.addEventListener("click", () => setPrimaryMode("study"));
+intentTest.addEventListener("click", () => setPrimaryMode("test"));
+
+submodeBar.addEventListener("click", e => {
+  const btn = e.target.closest(".sub-pill[data-sub]");
+  if (!btn) return;
+  switchMode(primaryMode, btn.dataset.sub);
+});
+
+/* Arrow-key roving navigation for WCAG tablists */
+function wireTablistArrows(container, selector, onActivate) {
+  container.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    const tabs = [...container.querySelectorAll(selector)];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    let next = i;
+    if (e.key === "ArrowRight") next = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    tabs[next].focus();
+    onActivate(tabs[next]);
   });
 }
 
-/* ============ the lamp ============
-   The stylesheet already draws both rooms and already knows how to choose between them:
-   `prefers-color-scheme` picks one, and `[data-theme]` on <html> overrides it. So the
-   switch is one attribute, and the only work here is which room it names, remembering
-   it, and saying on the button which one it is not.
+wireTablistArrows($("hubNav").querySelector(".mode-seg"), ".mode-tab",
+  el => setPrimaryMode(el.dataset.primary));
+wireTablistArrows(submodeBar, ".sub-pill",
+  el => switchMode(primaryMode, el.dataset.sub));
 
-   No attribute is the third state, and it is the one the page starts in: the system's
-   choice, live. A page nobody has switched follows the OS over at dusk and moves with
-   it; pressing the button is what stops it following, because from then on the page has
-   been told. That is why nothing is written until the button is pressed — a value
-   stored on load would freeze whatever the OS happened to be saying at the time into a
-   choice the reader never made.
-
-   The button offers the room you are not in, so what it shows is the light you would be
-   switching on rather than the one that is already on. */
+/* ============ The Lamp (昼 / 夜 Room Switch) ============ */
 const THEME_KEY = "drill-card:theme";
 const lamp = $("lamp"), prefersDark = matchMedia("(prefers-color-scheme: dark)");
-/* A store can refuse: Safari throws on localStorage in a blocked third-party frame and
-   file:// has been an opaque origin in more than one browser. Either switch works either
-   way; the choice just does not carry over to the next visit. */
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 
-// What the page is showing: the choice, if one has been made, and the system's if not.
 const themeNow = () =>
   document.documentElement.dataset.theme || (prefersDark.matches ? "dark" : "light");
 
@@ -875,9 +1039,7 @@ function paintLamp() {
   $("lampMark").textContent = other === "dark" ? "夜" : "昼";
   $("lampName").textContent = other;
   lamp.setAttribute("aria-label", `Switch to the ${other} theme.`);
-  // A phone paints the chrome above the page itself, and the desk should not stop at
-  // the top of the viewport. Read back off :root rather than restated here, so the
-  // stylesheet stays the one place either desk is written down.
+  lamp.setAttribute("title", `Switch to ${other} theme`);
   $("themeColor").setAttribute("content",
     getComputedStyle(document.documentElement).getPropertyValue("--desk").trim());
 }
@@ -889,42 +1051,13 @@ lamp.addEventListener("click", () => {
   paintLamp();
 });
 
-// Only matters while the page is still following the system — once the attribute is set
-// themeNow() stops reading this and the repaint is a no-op — but while it is following,
-// the room changing under the page has to change what the button offers.
 prefersDark.addEventListener("change", paintLamp);
-
 paintLamp();
 
-/* ============ the switch beside it ============
-   The same switch again, for movement instead of light, and built the same way for the
-   same reason: the page already knew how to do without the animations, and what was
-   missing was a way to say so from the page. `prefers-reduced-motion` has skipped every
-   flight since the flights existed, but it is an operating system setting, three menus
-   deep, and it is all or nothing for every site — which is a strange thing to have to
-   change because one table of cards deals them too theatrically for you.
-
-   So: one attribute on <html>, `data-motion`, no attribute as the third state, and the
-   system's preference live underneath it. The stylesheet reads it for the card's turn
-   and the lid, and `still()` at the head of this file reads it for the flights — the
-   animations here are written in JavaScript, so a media query alone could never have
-   been the whole of the answer.
-
-   Nothing is stopped mid-flight. A card already in the air lands and the pile it was
-   going to still takes it; it is the next move that is simply made rather than dealt,
-   which is what `still()` being asked per move rather than once at load buys.
-
-   The face is 動 / 静 beside the lamp's 昼 / 夜, and like the lamp it offers the table
-   you are not at rather than the one you are — 静 NO MOTION while the cards are flying.
-   The two words are a pair on purpose. STILL was here first and was the wrong word: in
-   English it is an adverb before it is an adjective, so STILL next to a deck of cards
-   reads as "still going" at least as readily as "motionless" — and on a page teaching
-   its reader to read, a label they have to work out is a label that has failed. NO
-   MOTION cannot be read as anything but the other half of MOTION. */
+/* ============ Motion Switch (動 / 静) ============ */
 const MOTION_KEY = "drill-card:motion";
 const motion = $("motion");
 
-// What the table is doing: the choice, if one has been made, and the system's if not.
 function motionNow() {
   return document.documentElement.dataset.motion ||
     (prefersStill.matches ? "none" : "full");
@@ -937,6 +1070,7 @@ function paintMotion() {
   motion.setAttribute("aria-label", other === "none"
     ? "Turn the card animations off. Cards change without being dealt."
     : "Turn the card animations on. Cards are dealt across the table.");
+  motion.setAttribute("title", other === "none" ? "Disable animations" : "Enable animations");
 }
 
 motion.addEventListener("click", () => {
@@ -946,11 +1080,25 @@ motion.addEventListener("click", () => {
   paintMotion();
 });
 
-// As with the lamp: this only matters while the page is still following the system, and
-// while it is, a system that changes its mind has to change what the button offers.
 prefersStill.addEventListener("change", paintMotion);
-
 paintMotion();
 
-$("relevel").addEventListener("click", renderChooser);
+/* ============ StudyHub Global API ============ */
+window.StudyHub = {
+  modes: window.StudyModes,
+  PRIMARY_MODES,
+  openMode: (primary, sub, opts) => switchMode(primary, sub, opts),
+  openDeck: (deckId, opts) => loadAndOpenDeck(deckId, opts),
+  openChooser,
+  getState: () => ({
+    primaryMode,
+    activeSubMode,
+    deck: DECK,
+    kind: KIND,
+    chooserOpen: !chooser.hidden,
+  }),
+  refreshStats: () => refreshDueBadges(),
+};
+
+$("relevel").addEventListener("click", openChooser);
 renderChooser();
