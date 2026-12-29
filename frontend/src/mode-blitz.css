@@ -184,6 +184,7 @@
   min-height:44px; padding:6px 14px;
   font-size:13px;
 }
+.blitz-end-short{display:none}
 .blitz-end-btn.ghost{
   background:var(--card);
   border-color:var(--card-border);
@@ -269,17 +270,23 @@
 /* Fixed-height feedback slot so status flashes never cause layout shift */
 .blitz-feedback-slot{
   width:100%;
+  height:38px;
   min-height:38px;
+  flex:none;
   display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
 }
 
 .blitz-feedback{
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   max-width:100%;
-  min-height:34px; padding:5px 15px;
+  height:34px;
+  min-height:34px; padding:0 15px;
   border-radius:var(--radius-pill);
-  font-size:13.5px; font-weight:700; line-height:1.25;
+  font-size:13.5px; font-weight:700; line-height:1.2;
   text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
   opacity:0;
   transition:opacity .18s ease;
 }
@@ -297,8 +304,19 @@
   background:var(--tint-rose-bg); color:var(--tint-rose-ink);
 }
 
+.blitz-feedback-mark{
+  flex:none;
+}
+
 .blitz-feedback-glyph{
+  flex:none;
   font-family:var(--jp); font-size:15px; font-weight:600;
+}
+
+.blitz-feedback-text{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 
 .blitz-choices{
@@ -475,28 +493,127 @@
   background:var(--card);
 }
 
-/* ---- Mobile 390px Polish ---- */
-@media (max-width:560px){
-  .blitz-launch{padding:24px 18px 22px; gap:14px}
+/* ---- Touch-Native Controls: hide desktop keyboard affordances ---- */
+@media (hover:none) and (pointer:coarse){
+  .blitz-kbd-hint,
+  .blitz-key{display:none}
+  .blitz-choices.is-kana .blitz-choice{
+    justify-content:center;
+    text-align:center;
+  }
+}
+
+/* ---- Mobile Shell & One-Screen Rapid-Fire Layout (<= 768px) ---- */
+@media (max-width:768px){
+  /* Reclaim hidden #mobileDock bottom padding during active Blitz Focus Mode */
+  html[data-blitz-active="true"] body{
+    padding-bottom:max(10px,env(safe-area-inset-bottom));
+  }
+
+  .blitz-root{gap:10px}
+  .blitz-kbd-hint,
+  .blitz-key,
+  .blitz-end-full{display:none}
+  .blitz-end-short{display:inline}
+
+  /* Launch card sized cleanly above #mobileDock */
+  .blitz-launch{padding:22px 18px 20px; gap:12px}
+  .blitz-hero-mark{width:52px; height:52px; border-radius:18px; font-size:25px}
+  .blitz-desc{font-size:13.5px; line-height:1.5}
   .blitz-launch-stats,
   .blitz-summary-metrics{gap:8px}
-  .blitz-stat-tile{padding:11px 8px; border-radius:15px}
+  .blitz-stat-tile{padding:10px 8px; border-radius:15px}
+  .blitz-stat-label{font-size:11px}
   .blitz-stat-value{font-size:19px}
-  .blitz-hud{padding:10px 12px 12px}
-  .blitz-hud-row{gap:8px}
+
+  /* Compact single-row Liquid Glass HUD + 6px progress bar */
+  .blitz-hud{
+    padding:8px 12px 9px; gap:7px;
+    border-radius:18px;
+  }
+  .blitz-hud-row{flex-wrap:nowrap; gap:8px}
+  .blitz-hud-metrics{flex-wrap:nowrap; gap:6px; min-width:0}
   .blitz-timer,
   .blitz-score-pill,
-  .blitz-combo-pill{padding:5px 10px; font-size:13.5px}
-  .blitz-prompt-card{padding:16px 14px 16px; gap:12px}
-  .blitz-glyph-wrap{min-height:108px}
-  .blitz-glyph{font-size:clamp(74px,22vw,96px)}
-  .blitz-glyph.is-two{font-size:clamp(58px,17vw,76px)}
+  .blitz-combo-pill{
+    min-height:34px; padding:4px 10px;
+    font-size:13px; white-space:nowrap;
+  }
+  .blitz-timer{min-width:72px; justify-content:center}
+  .blitz-score-label{font-size:11px}
+  .blitz-end-btn{
+    flex:none; min-height:44px; padding:6px 14px;
+    font-size:13px; white-space:nowrap;
+  }
+  .blitz-progress-track{height:6px}
+
+  /* Zero-scroll, zero-CLS active prompt card */
+  .blitz-prompt-card{padding:14px 14px 16px; gap:10px}
+  .blitz-prompt-tag{font-size:11.5px}
+  .blitz-tally{font-size:12px}
+  .blitz-glyph-wrap{height:118px; min-height:118px; padding:0}
+  .blitz-glyph{font-size:clamp(74px,21vw,94px)}
+  .blitz-glyph.is-two{font-size:clamp(58px,16vw,76px)}
+  .blitz-feedback-slot{height:34px; min-height:34px}
+  .blitz-feedback{height:30px; min-height:30px; padding:0 12px; font-size:13px}
+  .blitz-feedback-glyph{font-size:14.5px}
+
+  /* Lower thumb-zone choices: 2x2 kana rapid-fire, >= 52px stacked kanji */
+  .blitz-choices{grid-template-columns:1fr; gap:10px}
   .blitz-choices.is-kana{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
-  .blitz-choice{min-height:56px; padding:10px 13px; font-size:15px}
-  .blitz-summary{padding:22px 16px 20px; gap:16px}
-  .blitz-missed-box{padding:14px}
-  .blitz-summary-actions{flex-direction:column; align-items:stretch}
+  .blitz-choice{
+    min-height:54px; padding:10px 16px;
+    border-radius:16px;
+    font-size:15.5px;
+  }
+  .blitz-choices.is-kana .blitz-choice{
+    min-height:64px; padding:12px 10px;
+    justify-content:center; text-align:center;
+    font-size:18px;
+  }
+
+  /* Summary card cleanly padded above #mobileDock */
+  .blitz-summary{padding:20px 16px 20px; gap:14px; margin-bottom:4px}
+  .blitz-final-score{font-size:clamp(40px,11vw,52px)}
+  .blitz-missed-box{padding:14px; gap:10px; border-radius:18px}
+  .blitz-missed-chip{padding:6px 10px; font-size:13px}
+  .blitz-missed-glyph{font-size:18px}
+  .blitz-summary-actions{flex-direction:column; align-items:stretch; gap:10px}
   .blitz-start-btn,
   .blitz-srs-btn,
   .blitz-again-btn{width:100%}
 }
+
+/* ---- Compact-Height Phone Polish (e.g. 375x667 iPhone SE) ---- */
+@media (max-width:768px) and (max-height:720px){
+  html[data-blitz-active="true"] body{
+    padding-bottom:max(8px,env(safe-area-inset-bottom));
+  }
+  .blitz-root{gap:8px}
+  .blitz-launch{padding:16px 16px 16px; gap:10px}
+  .blitz-hero-mark{width:44px; height:44px; border-radius:16px; font-size:22px}
+  .blitz-title{font-size:22px}
+  .blitz-desc{font-size:13px; line-height:1.45}
+  .blitz-stat-tile{padding:8px 6px; border-radius:14px}
+  .blitz-stat-value{font-size:18px}
+  .blitz-hud{padding:6px 10px 7px; gap:6px}
+  .blitz-hud-row{gap:6px}
+  .blitz-hud-metrics{gap:5px}
+  .blitz-timer,
+  .blitz-score-pill,
+  .blitz-combo-pill{min-height:32px; padding:4px 9px; font-size:12.5px}
+  .blitz-timer{min-width:68px}
+  .blitz-prompt-card{padding:12px 12px 14px; gap:8px}
+  .blitz-prompt-tag{font-size:11px}
+  .blitz-tally{font-size:11.5px}
+  .blitz-glyph-wrap{height:90px; min-height:90px}
+  .blitz-glyph{font-size:clamp(64px,18vw,78px)}
+  .blitz-glyph.is-two{font-size:clamp(50px,14vw,62px)}
+  .blitz-feedback-slot{height:30px; min-height:30px}
+  .blitz-feedback{height:28px; min-height:28px; padding:0 11px; font-size:12.5px}
+  .blitz-choices,
+  .blitz-choices.is-kana{gap:8px}
+  .blitz-choice{min-height:52px; padding:8px 14px; border-radius:15px; font-size:14.5px}
+  .blitz-choices.is-kana .blitz-choice{min-height:58px; font-size:17px}
+}
+
