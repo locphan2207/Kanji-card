@@ -19,8 +19,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A kanji drill card for 右: the character, six example words, cross-referenced kanji and a stroke-order strip.">
 <meta name="twitter:card" content="summary_large_image">
-<!-- The icon is a blank card with 字 on it; the manifest is what lets a phone keep the
-     table on its home screen and open it without the browser around it. -->
+<!-- The icon is a frosted glass tile with 字 on a blue-to-teal jewel; the manifest is
+     what lets a phone keep the table on its home screen and open it without the browser. -->
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -60,7 +61,7 @@
     <div class="topbar-left">
       <button class="deck-pill" id="deckSwitcher" type="button" aria-expanded="true"
               aria-label="Open deck chooser">
-        <span class="deck-pill-mark" aria-hidden="true">字</span>
+        <img class="deck-pill-mark" src="img/favicon.svg" width="28" height="28" alt="" aria-hidden="true">
         <span class="deck-pill-back" aria-hidden="true">←</span>
         <span class="deck-pill-label" id="deckSwitcherLabel">Decks</span>
         <span class="deck-pill-wordmark" aria-hidden="true">漢字ドリル</span>
@@ -102,7 +103,10 @@
 <section class="chooser" id="chooser" aria-labelledby="chooserTitle">
   <div class="chooser-box">
     <div class="chooser-hero">
-      <p class="chooser-kicker">かなドリル・漢字ドリル</p>
+      <div class="chooser-brand">
+        <img class="chooser-logo" src="img/favicon.svg" width="44" height="44" alt="" aria-hidden="true">
+        <p class="chooser-kicker">かなドリル・漢字ドリル</p>
+      </div>
       <h1 class="chooser-title" id="chooserTitle">Pick a deck</h1>
       <p class="chooser-sub">The whole kana syllabary and all 2,524 JLPT kanji from N5 to N1,
         with stroke order, readings, and example compounds. Free, offline-ready, no sign-up.</p>
@@ -231,7 +235,9 @@
   <div class="mobile-dock-bar" id="mobileDockBar" role="tablist" aria-label="Primary navigation">
     <button class="dock-tab" id="dockDecks" type="button" role="tab"
             data-dock="decks" aria-selected="true" tabindex="0">
-      <span class="dock-mark" aria-hidden="true">字</span>
+      <span class="dock-mark" aria-hidden="true">
+        <img class="dock-mark-logo" src="img/favicon.svg" width="20" height="20" alt="">
+      </span>
       <span class="dock-label">Decks</span>
     </button>
     <button class="dock-tab" id="dockStudy" type="button" role="tab"
