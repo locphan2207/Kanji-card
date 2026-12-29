@@ -110,27 +110,36 @@
     return on || kun;
   }
 
-  function renderHudHtml(state, counterText) {
+  function renderHudHtml(state, counterText, compactCounterText) {
     var hot = state.streak >= 2;
     var comboText = hot ? "🔥 ×" + state.streak : "×" + state.streak;
+    var shortCounter = compactCounterText || counterText;
     return (
       '<section class="glass-hud quiz-hud" aria-label="Quiz score and stats">' +
         '<div class="quiz-hud-group">' +
-          '<span class="quiz-stat">' +
+          '<span class="quiz-stat quiz-stat-score">' +
             '<span class="quiz-stat-label">Score</span>' +
-            '<span class="quiz-stat-val" data-hud="score">' + state.score + ' pts</span>' +
+            '<span class="quiz-stat-val" data-hud="score">' +
+              state.score + '<span class="quiz-stat-unit"> pts</span>' +
+            '</span>' +
           '</span>' +
           '<span class="quiz-combo' + (hot ? ' is-hot' : '') + '" data-hud="combo">' +
             comboText +
           '</span>' +
-          '<span class="quiz-stat">' +
-            '<span class="quiz-stat-label">Accuracy</span>' +
+          '<span class="quiz-stat quiz-stat-acc">' +
+            '<span class="quiz-stat-label">' +
+              '<span class="quiz-label-full">Accuracy</span>' +
+              '<span class="quiz-label-short" aria-hidden="true">Acc</span>' +
+            '</span>' +
             '<span class="quiz-stat-val" data-hud="accuracy">' +
               formatAccuracy(state.hits, state.attempts) +
             '</span>' +
           '</span>' +
         '</div>' +
-        '<span class="quiz-counter" data-hud="counter">' + counterText + '</span>' +
+        '<span class="quiz-counter" data-hud="counter">' +
+          '<span class="quiz-label-full">' + counterText + '</span>' +
+          '<span class="quiz-label-short" aria-hidden="true">' + shortCounter + '</span>' +
+        '</span>' +
       '</section>'
     );
   }
@@ -428,11 +437,17 @@
                   esc(ctx, statusText) +
                 '</span>' +
                 (!wasCorrect
-                  ? '<span class="quiz-srs-pill" data-srs-feedback="true">Sent to Study → SRS</span>'
+                  ? '<span class="quiz-srs-pill" data-srs-feedback="true">' +
+                      '<span class="quiz-label-full">Sent to Study → SRS</span>' +
+                      '<span class="quiz-label-short" aria-hidden="true">→ SRS</span>' +
+                    '</span>'
                   : '') +
               '</div>' +
               (!wasCorrect
-                ? '<button class="quiz-srs-jump" type="button" data-action="to-srs">Open Swipe SRS →</button>'
+                ? '<button class="quiz-srs-jump" type="button" data-action="to-srs">' +
+                    '<span class="quiz-label-full">Open Swipe SRS →</span>' +
+                    '<span class="quiz-label-short" aria-hidden="true">Swipe SRS →</span>' +
+                  '</button>'
                 : '') +
             '</div>' +
             '<div class="quiz-source-box">' +
@@ -452,10 +467,14 @@
           '</div>';
       }
 
+      var clozeCounterShort = state.qNum <= data.items.length
+        ? state.qNum + "/" + data.items.length
+        : "Q " + state.qNum;
+
       container.innerHTML =
-        '<div class="quiz-shell" data-quiz-mode="cloze">' +
-          renderHudHtml(state, "Q " + state.qNum) +
-          '<section class="pocket-card quiz-card">' +
+        '<div class="quiz-shell' + (state.answered ? ' is-answered' : '') + '" data-quiz-mode="cloze">' +
+          renderHudHtml(state, "Q " + state.qNum, clozeCounterShort) +
+          '<section class="pocket-card quiz-card' + (state.answered ? ' is-answered' : '') + '">' +
             '<div class="quiz-card-top">' +
               '<span class="quiz-mode-pill">' +
                 '<span class="quiz-mode-pill-mark" aria-hidden="true">読</span>' +
@@ -924,7 +943,7 @@
           '<button class="' + cls + '" type="button" data-spot-idx="' + i + '"' +
             (state.answered ? ' aria-disabled="true"' : '') +
             ' aria-label="Option ' + (i + 1) + ': ' + esc(ctx, cand.glyph) + '">' +
-            '<div class="spot-card-head">' +
+            '<div class="spot-card-head' + (verdict ? ' has-verdict' : '') + '">' +
               '<span class="spot-key" aria-hidden="true">' + (i + 1) + '</span>' +
               (verdict ? '<span class="spot-verdict">' + verdict + '</span>' : '') +
             '</div>' +
@@ -950,26 +969,38 @@
                   esc(ctx, statusText) +
                 '</span>' +
                 (!wasCorrect
-                  ? '<span class="quiz-srs-pill" data-srs-feedback="true">Sent to Study → SRS</span>'
+                  ? '<span class="quiz-srs-pill" data-srs-feedback="true">' +
+                      '<span class="quiz-label-full">Sent to Study → SRS</span>' +
+                      '<span class="quiz-label-short" aria-hidden="true">→ SRS</span>' +
+                    '</span>'
                   : '') +
               '</div>' +
               (!wasCorrect
-                ? '<button class="quiz-srs-jump" type="button" data-spot-action="to-srs">Open Swipe SRS →</button>'
+                ? '<button class="quiz-srs-jump" type="button" data-spot-action="to-srs">' +
+                    '<span class="quiz-label-full">Open Swipe SRS →</span>' +
+                    '<span class="quiz-label-short" aria-hidden="true">Swipe SRS →</span>' +
+                  '</button>'
                 : '') +
             '</div>' +
             '<div class="quiz-actions">' +
-              '<button class="pill-btn ghost" type="button" data-spot-action="compare">Compare in Study → Lookalikes</button>' +
+              '<button class="pill-btn ghost" type="button" data-spot-action="compare">' +
+                '<span class="quiz-label-full">Compare in Study → Lookalikes</span>' +
+                '<span class="quiz-label-short" aria-hidden="true">Compare 似</span>' +
+              '</button>' +
               '<button class="pill-btn primary" type="button" data-spot-action="next-pair">Next Pair →</button>' +
             '</div>' +
           '</section>';
       }
 
       var counterLabel = "Q " + state.qNum + " · " + state.totalGroups + " pairs";
+      var compactCounter = state.qNum <= state.totalGroups
+        ? state.qNum + "/" + state.totalGroups
+        : "Q " + state.qNum;
       var keyMax = String(state.candidates.length);
 
       container.innerHTML =
-        '<div class="quiz-shell" data-quiz-mode="spot">' +
-          renderHudHtml(state, counterLabel) +
+        '<div class="quiz-shell' + (state.answered ? ' is-answered' : '') + '" data-quiz-mode="spot">' +
+          renderHudHtml(state, counterLabel, compactCounter) +
           '<section class="pocket-card spot-prompt-card">' +
             '<div class="quiz-card-top">' +
               '<span class="quiz-mode-pill">' +
