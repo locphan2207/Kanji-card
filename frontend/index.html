@@ -55,13 +55,15 @@
 <!-- Unified Study Hub navigation shell:
      Row 1: floating Liquid Glass top bar (Deck Switcher, Study/Test toggle, motion & room switches).
      Row 2: contextual sub-mode pill strip shown whenever a deck is open. -->
-<header class="hub-nav" id="hubNav">
+<header class="hub-nav" id="hubNav" data-deck-open="false">
   <div class="topbar">
     <div class="topbar-left">
       <button class="deck-pill" id="deckSwitcher" type="button" aria-expanded="true"
               aria-label="Open deck chooser">
         <span class="deck-pill-mark" aria-hidden="true">字</span>
+        <span class="deck-pill-back" aria-hidden="true">←</span>
         <span class="deck-pill-label" id="deckSwitcherLabel">Decks</span>
+        <span class="deck-pill-wordmark" aria-hidden="true">漢字ドリル</span>
         <span class="deck-pill-caret" aria-hidden="true">▾</span>
       </button>
     </div>
@@ -120,6 +122,8 @@
       </div>
     </div>
 
+    <div class="continue-wrap" id="continueWrap" hidden></div>
+    <div class="filter-bar" id="filterBar" role="group" aria-label="Filter decks by script"></div>
     <div class="groups" id="groupList"></div>
     <p class="chooser-note" id="chooserNote" aria-live="polite"></p>
   </div>
@@ -199,6 +203,20 @@
 </div>
 
 <div class="controls" id="controls" hidden>
+  <div class="drill-thumb-bar" id="drillThumbBar" role="group" aria-label="Card actions">
+    <button class="drill-act" id="btnDrillUndo" type="button" disabled aria-label="Undo last card">
+      <span class="drill-act-ico" aria-hidden="true">↩</span>
+      <span>Undo</span>
+    </button>
+    <button class="drill-act primary" id="btnDrillFlip" type="button" aria-pressed="false"
+            aria-label="Flip card to see back">
+      <span id="btnDrillFlipLabel">Flip Card</span>
+    </button>
+    <button class="drill-act" id="btnDrillNext" type="button" aria-label="Draw next card">
+      <span id="btnDrillNextLabel">Next</span>
+      <span class="drill-act-ico" aria-hidden="true">→</span>
+    </button>
+  </div>
   <div class="hint" id="hint"></div>
   <button class="relevel" id="relevel" type="button">change deck</button>
 </div>
@@ -206,6 +224,28 @@
 <!-- Dedicated mount stage for pluggable Study and Test sub-modes (Swipe SRS, Atlas,
      Lookalikes, Cloze Quiz, 60s Blitz, Spot-Test). -->
 <main id="modeStage" class="mode-stage" hidden></main>
+
+<!-- Floating Liquid Glass bottom navigation dock (mobile <= 768px) -->
+<div class="mobile-dock-scrim" id="mobileDockScrim" aria-hidden="true"></div>
+<nav class="mobile-dock" id="mobileDock" aria-label="Primary navigation">
+  <div class="mobile-dock-bar" id="mobileDockBar" role="tablist" aria-label="Primary navigation">
+    <button class="dock-tab" id="dockDecks" type="button" role="tab"
+            data-dock="decks" aria-selected="true" tabindex="0">
+      <span class="dock-mark" aria-hidden="true">字</span>
+      <span class="dock-label">Decks</span>
+    </button>
+    <button class="dock-tab" id="dockStudy" type="button" role="tab"
+            data-dock="study" aria-selected="false" tabindex="-1">
+      <span class="dock-mark" aria-hidden="true">習</span>
+      <span class="dock-label">Study</span>
+    </button>
+    <button class="dock-tab" id="dockTest" type="button" role="tab"
+            data-dock="test" aria-selected="false" tabindex="-1">
+      <span class="dock-mark" aria-hidden="true">試</span>
+      <span class="dock-label">Test</span>
+    </button>
+  </div>
+</nav>
 
 <script src="data/decks.js"></script>
 <script src="src/srs.js"></script>

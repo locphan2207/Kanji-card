@@ -302,9 +302,17 @@ body{
   background:var(--accent-soft); color:var(--accent-soft-ink);
   font-family:var(--jp); font-size:14px; font-weight:600; line-height:1;
 }
+.deck-pill-back{
+  display:none; flex:none; font-size:15px; font-weight:700; line-height:1;
+  color:var(--accent);
+}
 .deck-pill-label{
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font-family:var(--jp); font-weight:600;
+}
+.deck-pill-wordmark{
+  display:none; font-family:var(--jp); font-size:15px; font-weight:600;
+  letter-spacing:.04em; color:var(--ink); white-space:nowrap;
 }
 .deck-pill-caret{font-size:12px; color:var(--ink-soft); flex:none}
 
@@ -390,6 +398,7 @@ body{
 }
 .sub-pill:focus-visible{outline:none; box-shadow:var(--focus-ring)}
 .sub-pill-mark{font-family:var(--jp); font-size:14px; font-weight:600; line-height:1}
+.sub-pill-short{display:none}
 
 /* ============ 24-Deck Chooser (Zero Button Soup) ============ */
 .chooser{width:100%; display:flex; justify-content:center; padding:4px 0 12px}
@@ -450,6 +459,108 @@ body{
   background:var(--test-accent); color:var(--test-ink);
 }
 .intent-btn:focus-visible{outline:none; box-shadow:var(--focus-ring)}
+
+/* Continue Reviewing Banner Card (solid card surface) */
+.continue-wrap{margin:0 0 14px}
+.continue-card{
+  width:100%; min-height:66px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:10px 12px 10px 14px;
+  border-radius:var(--radius-tile);
+  border:1px solid var(--card-border);
+  background:var(--card);
+  box-shadow:var(--shadow-tile);
+  color:var(--ink);
+  font-family:var(--latin); text-align:left;
+  cursor:pointer;
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+@media (hover:hover){
+  .continue-card:hover{
+    transform:translateY(-2px);
+    box-shadow:var(--shadow-tile-hover);
+    border-color:var(--accent);
+  }
+}
+.continue-card:active{transform:scale(.99)}
+.continue-card:focus-visible{outline:none; box-shadow:var(--focus-ring)}
+.continue-card.loading{opacity:.72; cursor:progress}
+.continue-badge{
+  width:40px; height:40px; flex:none; border-radius:14px;
+  display:grid; place-items:center;
+  background:var(--cat-bg); color:var(--cat-ink);
+  border:1px solid var(--cat-border);
+  font-family:var(--jp); font-size:18px; font-weight:600; line-height:1;
+}
+.continue-info{
+  flex:1 1 auto; min-width:0;
+  display:flex; flex-direction:column; gap:3px;
+}
+.continue-title{
+  font-family:var(--jp); font-size:15px; font-weight:600; line-height:1.25;
+  color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.continue-meta{
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+  font-size:12px; font-weight:600; color:var(--ink-muted);
+  font-variant-numeric:tabular-nums;
+}
+.continue-play{
+  flex:none;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  min-height:40px; padding:6px 14px;
+  border-radius:var(--radius-pill);
+  background:var(--accent); color:var(--accent-ink);
+  font-family:var(--latin); font-size:12.5px; font-weight:700; white-space:nowrap;
+  box-shadow:0 3px 10px -3px color-mix(in srgb,var(--accent) 55%,transparent);
+}
+
+/* 1-Tap Script & Due Filter Pills */
+.filter-bar{
+  display:flex; flex-wrap:nowrap; align-items:center; gap:8px;
+  margin:0 0 18px; padding:2px 2px 4px;
+  overflow-x:auto; scroll-snap-type:x proximity;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+}
+.filter-bar::-webkit-scrollbar{display:none}
+.filter-pill{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  flex:0 0 auto; scroll-snap-align:start;
+  min-height:40px; padding:6px 14px;
+  border-radius:var(--radius-pill);
+  border:1px solid var(--card-border);
+  background:var(--card); color:var(--ink-muted);
+  font-family:var(--latin); font-size:13px; font-weight:600; white-space:nowrap;
+  box-shadow:0 1px 3px rgba(15,23,42,.05);
+  cursor:pointer;
+  transition:background-color .15s ease, color .15s ease, border-color .15s ease, transform .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.filter-pill:hover:not([aria-pressed="true"]){color:var(--ink); border-color:var(--accent)}
+.filter-pill:active{transform:scale(.97)}
+.filter-pill:focus-visible{outline:none; box-shadow:var(--focus-ring)}
+.filter-pill[aria-pressed="true"]{
+  background:var(--accent); color:var(--accent-ink); border-color:transparent;
+  box-shadow:0 3px 10px -3px color-mix(in srgb,var(--accent) 55%,transparent);
+}
+.filter-pill-jp{font-family:var(--jp); font-weight:600}
+.filter-pill[data-filter="due"]:not([aria-pressed="true"]){
+  color:var(--tint-rose-ink);
+  border-color:color-mix(in srgb,var(--tint-rose-ink) 28%,var(--card-border));
+}
+.filter-pill-badge{
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:2px 7px; border-radius:var(--radius-pill);
+  font-size:11px; font-weight:700; line-height:1.1;
+  font-variant-numeric:tabular-nums;
+  background:var(--tint-rose-bg); color:var(--tint-rose-ink);
+}
+.filter-pill[aria-pressed="true"] .filter-pill-badge{
+  background:color-mix(in srgb,var(--accent-ink) 22%,transparent);
+  color:var(--accent-ink);
+}
 
 /* Grouped 24-deck shelves */
 .groups{display:flex; flex-direction:column; gap:24px}
@@ -577,7 +688,7 @@ body{
 
 /* ============ Classic Drill Table (Restyled in #03 Pocket Deck) ============ */
 .table{
-  --card-w:min(94vw,600px); --pile-w:calc(var(--card-w) * .4);
+  --card-w:min(94vw,600px); --pile-scale:.4; --pile-w:calc(var(--card-w) * var(--pile-scale));
   display:flex; flex-direction:column; align-items:center; gap:18px;
   width:100%; padding-top:2px; scroll-margin-top:150px;
 }
@@ -643,7 +754,7 @@ body{
 .card.flyer{position:fixed; z-index:40; pointer-events:none; cursor:default; transition:none}
 .mini{
   position:absolute; top:0; left:0; width:var(--card-w); aspect-ratio:var(--card-ar);
-  transform:scale(.4); transform-origin:top left; pointer-events:none;
+  transform:scale(var(--pile-scale,.4)); transform-origin:top left; pointer-events:none;
   transition:opacity .15s ease;
 }
 .pile.shuffling .mini{opacity:0}
@@ -886,6 +997,32 @@ body{
   display:flex; flex-direction:column; align-items:center; gap:14px;
   width:100%; max-width:680px;
 }
+.drill-thumb-bar{
+  display:none;
+  width:min(94vw,600px); max-width:100%;
+  grid-template-columns:1fr 1.35fr 1fr; gap:8px;
+}
+.drill-act{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:48px; min-height:48px; padding:0 12px;
+  border-radius:var(--radius-pill);
+  border:1px solid var(--card-border);
+  background:var(--card); color:var(--ink);
+  box-shadow:var(--shadow-tile);
+  font-family:var(--latin); font-size:14px; font-weight:700; white-space:nowrap;
+  cursor:pointer;
+  transition:transform .12s ease, border-color .14s ease, background-color .14s ease, opacity .14s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.drill-act:active:not(:disabled){transform:scale(.97)}
+.drill-act:focus-visible{outline:none; box-shadow:var(--focus-ring)}
+.drill-act:disabled{opacity:.42; cursor:not-allowed; box-shadow:none}
+.drill-act.primary{
+  background:var(--accent); color:var(--accent-ink); border-color:transparent;
+  box-shadow:0 4px 14px -4px color-mix(in srgb,var(--accent) 55%,transparent);
+}
+.drill-act-ico{font-size:15px; line-height:1}
+
 .hint{
   font-size:12.5px; font-weight:500; color:var(--ink-muted);
   text-align:center; line-height:1.7;
@@ -999,48 +1136,294 @@ body{
 .badge-emerald{background:var(--tint-emerald-bg); color:var(--tint-emerald-ink)}
 .badge-blue{background:var(--tint-blue-bg); color:var(--tint-blue-ink)}
 
-/* ============ Responsive Breakpoints (Tablet & 390px Mobile) ============ */
-@media (max-width:860px){
-  .topbar{
-    grid-template-columns:1fr auto;
-    grid-template-areas:
-      "left room"
-      "mode mode";
-    border-radius:24px;
-    padding:8px 10px;
-    gap:8px;
-  }
-  .topbar-left{grid-area:left}
-  .room{grid-area:room}
-  .mode-seg{grid-area:mode; width:100%; display:grid; grid-template-columns:1fr 1fr}
-  .mode-tab{min-height:44px; padding:8px 12px}
+/* ============ Floating Liquid Glass Bottom Dock (hidden > 768px) ============ */
+.mobile-dock,
+.mobile-dock-scrim{display:none}
+
+/* ============ Touch-Device Classic Drill Thumb Bar ============ */
+@media (hover:none) and (pointer:coarse){
+  .hint,
+  .relevel{display:none}
+  .drill-thumb-bar{display:grid}
 }
 
-@media (max-width:560px){
+/* ============ Narrow Desktop / Small Tablet (769px–860px) ============ */
+@media (min-width:769px) and (max-width:860px){
+  .topbar{gap:8px; padding:6px 8px}
+  .mode-tab{padding:6px 12px; font-size:13px}
+  .sw{padding:6px 10px}
+}
+
+/* ============ 2026-2027 Mobile Shell Architecture (<= 768px) ============ */
+@media (max-width:768px){
+  html{
+    scroll-padding-top:112px;
+    scroll-padding-bottom:96px;
+  }
   body{
     padding-top:max(10px,env(safe-area-inset-top));
+    padding-bottom:calc(92px + env(safe-area-inset-bottom));
     padding-left:max(12px,env(safe-area-inset-left));
     padding-right:max(12px,env(safe-area-inset-right));
-    gap:16px;
+    gap:12px;
   }
-  /* Keep switches crisp 44x44 tap targets on compact phones so Deck Switcher never clips */
-  .sw{min-width:44px; min-height:44px; padding:6px 10px}
+
+  /* Slim 1-Row Liquid Glass Top Bar (52px) */
+  .hub-nav{
+    top:max(8px,env(safe-area-inset-top));
+    gap:6px;
+  }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    height:52px; min-height:52px;
+    padding:3px 5px 3px 6px;
+    border-radius:var(--radius-pill);
+  }
+  .topbar .mode-seg{display:none}
+  .topbar-left{flex:1 1 auto; min-width:0}
+
+  .deck-pill{
+    height:44px; min-height:44px; max-width:100%;
+    padding:4px 12px 4px 6px; gap:8px;
+  }
+  .deck-pill-caret{display:none}
+  .hub-nav[data-deck-open="false"] .deck-pill{
+    background:transparent; border-color:transparent; padding:4px 8px 4px 4px;
+  }
+  .hub-nav[data-deck-open="false"] .deck-pill-label,
+  .hub-nav[data-deck-open="false"] .deck-pill-back{display:none}
+  .hub-nav[data-deck-open="false"] .deck-pill-wordmark{display:inline}
+
+  .hub-nav[data-deck-open="true"] .deck-pill{
+    background:var(--glass-bg-strong);
+    padding:4px 12px 4px 10px; gap:6px;
+  }
+  .hub-nav[data-deck-open="true"] .deck-pill-mark,
+  .hub-nav[data-deck-open="true"] .deck-pill-wordmark{display:none}
+  .hub-nav[data-deck-open="true"] .deck-pill-back{display:inline}
+  .hub-nav[data-deck-open="true"] .deck-pill-label{display:inline; font-size:13.5px}
+
+  /* Two 44x44 circular glass room buttons with 8px gap */
+  .room{gap:8px; flex:none}
+  .sw{
+    width:44px; height:44px; min-width:44px; min-height:44px;
+    padding:0; border-radius:50%;
+    background:var(--glass-bg-strong);
+  }
   .sw-name{
     position:absolute; width:1px; height:1px; padding:0; margin:-1px;
     overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
   }
+
+  /* Non-Wrapping Single-Row Sub-Mode Strip (40px) */
+  .submode-wrap{width:100%; justify-content:center}
   .submode-bar{
-    flex-wrap:wrap; justify-content:center;
-    border-radius:22px; padding:5px; gap:4px; overflow-x:visible;
+    display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-start;
+    gap:6px;
+    width:fit-content; max-width:100%;
+    height:40px; min-height:40px;
+    padding:0; border:none; border-radius:0;
+    background:transparent; box-shadow:none;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    overflow-x:auto; scroll-snap-type:x proximity;
   }
-  .sub-pill{min-height:44px; padding:8px 12px; font-size:12.5px}
-  .intent-bar{border-radius:20px; padding:10px 12px; width:100%}
-  .intent-btn{min-height:44px}
+  .sub-pill{
+    flex:0 0 auto; scroll-snap-align:start;
+    height:40px; min-height:40px; padding:0 11px; gap:5px;
+    font-size:12.5px;
+    background:var(--glass-bg);
+    border:1px solid var(--glass-border);
+    box-shadow:0 1px 4px rgba(15,23,42,.08);
+    backdrop-filter:var(--glass-blur);
+    -webkit-backdrop-filter:var(--glass-blur);
+  }
+  .sub-pill[aria-selected="true"]{border-color:transparent}
+  .sub-pill-full{display:none}
+  .sub-pill-short{display:inline}
+
+  /* Floating Bottom Navigation Dock (62px Liquid Glass Capsule) + Fade Scrim */
+  .mobile-dock-scrim{
+    display:block;
+    position:fixed; left:0; right:0; bottom:0;
+    height:calc(96px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,var(--desk) 0%,color-mix(in srgb,var(--desk) 70%,transparent) 55%,transparent 100%);
+    pointer-events:none;
+    z-index:34;
+    transition:opacity .22s ease, transform .24s ease, visibility 0s linear 0s;
+  }
+  .mobile-dock{
+    display:block;
+    position:fixed;
+    bottom:max(12px,env(safe-area-inset-bottom));
+    left:16px; right:16px;
+    max-width:380px; margin:0 auto;
+    z-index:35;
+    transition:opacity .22s ease, transform .24s cubic-bezier(.2,.86,.3,1), visibility 0s linear 0s;
+  }
+  .mobile-dock-bar{
+    height:62px; min-height:62px;
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; gap:6px;
+    padding:5px;
+    border-radius:var(--radius-pill);
+    background:var(--glass-bg);
+    border:1px solid var(--glass-border);
+    box-shadow:var(--shadow-glass), inset 0 1px 0 rgba(255,255,255,.35);
+    backdrop-filter:var(--glass-blur);
+    -webkit-backdrop-filter:var(--glass-blur);
+  }
+  .dock-tab{
+    height:50px; min-height:48px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    border:1px solid transparent; border-radius:var(--radius-pill);
+    background:transparent; color:var(--ink-muted);
+    font-family:var(--latin); font-size:11.5px; font-weight:700; letter-spacing:.01em; line-height:1.1;
+    cursor:pointer;
+    transition:background-color .16s ease, color .16s ease, box-shadow .16s ease, border-color .16s ease, transform .12s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .dock-tab:active{transform:scale(.97)}
+  .dock-tab:focus-visible{outline:none; box-shadow:var(--focus-ring)}
+  .dock-mark{font-family:var(--jp); font-size:16px; font-weight:600; line-height:1}
+  .dock-tab[data-dock="decks"][aria-selected="true"]{
+    background:var(--card); color:var(--ink);
+    border-color:var(--card-border);
+    box-shadow:0 2px 8px -2px rgba(15,23,42,.18);
+  }
+  .dock-tab[data-dock="study"][aria-selected="true"]{
+    background:var(--study-accent); color:var(--study-ink);
+    box-shadow:0 3px 12px -3px color-mix(in srgb,var(--study-accent) 60%,transparent);
+  }
+  .dock-tab[data-dock="test"][aria-selected="true"]{
+    background:var(--test-accent); color:var(--test-ink);
+    box-shadow:0 3px 12px -3px color-mix(in srgb,var(--test-accent) 60%,transparent);
+  }
+  /* Subtle intent cue on Study/Test when on Chooser */
+  .dock-tab[data-dock="study"][aria-selected="false"][data-intent-active="true"]{
+    color:var(--study-soft-ink);
+  }
+  .dock-tab[data-dock="test"][aria-selected="false"][data-intent-active="true"]{
+    color:var(--test-soft-ink);
+  }
+
+  /* Auto-hide dock cleanly during Wave 2 60s Blitz focus mode */
+  html[data-blitz-active="true"] .mobile-dock,
+  html[data-blitz-active="true"] .mobile-dock-scrim{
+    opacity:0;
+    transform:translateY(calc(100% + 24px));
+    pointer-events:none;
+    visibility:hidden;
+    transition:opacity .2s ease, transform .22s ease, visibility 0s linear .22s;
+  }
+
+  /* Compact Deck Chooser (deck discovery starts near top, y <= 220px) */
+  .chooser{padding:0 0 8px}
+  .chooser-hero{
+    text-align:left; align-items:flex-start; gap:2px;
+    margin-bottom:6px;
+  }
+  .chooser-kicker{display:none}
+  .chooser-title{font-size:21px; line-height:1.15}
+  .chooser-sub{
+    font-size:12.5px; line-height:1.35;
+    display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .intent-bar{display:none}
+  .continue-wrap{margin-bottom:8px}
+  .continue-card{min-height:62px; padding:9px 10px 9px 12px; gap:10px}
+  .continue-badge{width:38px; height:38px; font-size:17px}
+  .continue-title{font-size:14px}
+  .continue-play{min-height:38px; padding:5px 12px; font-size:12px}
+  .filter-bar{margin-bottom:10px; gap:6px}
+  .filter-pill{padding:6px 10px; font-size:12px; gap:4px}
+  .groups{gap:18px}
+  .group{gap:10px}
   .levels{grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
-  .deck-tile{padding:12px 12px 11px; min-height:124px}
+  .deck-tile{padding:12px 12px 11px; min-height:120px}
   .tile-name{font-size:19px}
+
+  /* Classic Drill Mobile Layout & Thumb Bar */
+  .table{
+    --card-w:min(calc(100vw - 24px),600px);
+    gap:14px; padding-top:0;
+    scroll-margin-top:112px;
+  }
+  .card{scroll-margin-top:112px}
+  .pile{margin-bottom:22px}
+  .pile .tag{top:calc(100% + 6px); font-size:11.5px}
+  .controls{gap:10px}
+  .hint,
+  .relevel{display:none}
+  .drill-thumb-bar{
+    display:grid;
+    width:min(calc(100vw - 24px),600px);
+  }
+
+  .mode-stage{scroll-margin-top:112px; gap:14px}
   .pocket-card{padding:18px; border-radius:24px}
   .choice-grid{grid-template-columns:1fr}
+}
+
+/* Compact-height phone polish (e.g. 375x667 iPhone SE) so Classic Drill fits cleanly above fold */
+@media (max-width:768px) and (max-height:720px){
+  body{gap:10px}
+  .table{--pile-scale:.36; gap:12px}
+  .pile{margin-bottom:18px}
+}
+
+/* ============ Reduced Transparency & High Contrast Fallbacks (WCAG 2.2) ============ */
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more){
+  :root{
+    --glass-bg:#ffffff;
+    --glass-bg-strong:#ffffff;
+    --glass-border:rgba(15,23,42,.38);
+    --glass-blur:none;
+    --card:#ffffff;
+    --card-border:rgba(15,23,42,.30);
+  }
+  :root[data-theme="dark"]{
+    --glass-bg:#182133;
+    --glass-bg-strong:#1e293b;
+    --glass-border:rgba(203,213,225,.52);
+    --glass-blur:none;
+    --card:#182133;
+    --card-border:rgba(203,213,225,.40);
+  }
+  .topbar,
+  .submode-bar,
+  .mobile-dock-bar,
+  .glass-hud,
+  .intent-bar,
+  .relevel,
+  .sw,
+  .deck-pill,
+  .continue-card,
+  .filter-pill,
+  .toast-live{
+    border-width:1.5px;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+  }
+}
+@media (prefers-reduced-transparency:reduce) and (max-width:768px),
+       (prefers-contrast:more) and (max-width:768px){
+  .submode-bar{border-width:0}
+  .sub-pill{
+    border-width:1.5px;
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+  }
+  .hub-nav[data-deck-open="false"] .deck-pill{border-width:1px}
+}
+@media (prefers-color-scheme:dark) and (prefers-reduced-transparency:reduce),
+       (prefers-color-scheme:dark) and (prefers-contrast:more){
+  :root:not([data-theme="light"]){
+    --glass-bg:#182133;
+    --glass-bg-strong:#1e293b;
+    --glass-border:rgba(203,213,225,.52);
+    --glass-blur:none;
+    --card:#182133;
+    --card-border:rgba(203,213,225,.40);
+  }
 }
 
 /* ============ Stillness (prefers-reduced-motion & data-motion="none") ============ */
