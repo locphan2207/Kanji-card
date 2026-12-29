@@ -1,0 +1,502 @@
+/* ============ Test → 60s Dojo Blitz (速) ============ */
+
+.blitz-root{
+  --blitz-urgent-bar:#e11d48;
+  --blitz-urgent-border:rgba(225,29,72,.35);
+  --blitz-hit-border:rgba(5,150,105,.45);
+  --blitz-miss-border:rgba(225,29,72,.45);
+  display:flex; flex-direction:column; gap:16px;
+  width:100%;
+}
+
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .blitz-root{
+    --blitz-urgent-bar:#fb7185;
+    --blitz-urgent-border:rgba(251,113,133,.45);
+    --blitz-hit-border:rgba(110,231,183,.45);
+    --blitz-miss-border:rgba(253,164,175,.45);
+  }
+}
+:root[data-theme="dark"] .blitz-root{
+  --blitz-urgent-bar:#fb7185;
+  --blitz-urgent-border:rgba(251,113,133,.45);
+  --blitz-hit-border:rgba(110,231,183,.45);
+  --blitz-miss-border:rgba(253,164,175,.45);
+}
+
+/* ---- Launch Screen ---- */
+.blitz-launch{
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  gap:18px;
+  padding:34px 28px 30px;
+}
+
+.blitz-hero-mark{
+  width:64px; height:64px; border-radius:22px;
+  display:grid; place-items:center;
+  background:var(--accent-soft); color:var(--accent-soft-ink);
+  border:1px solid color-mix(in srgb,var(--accent) 26%,transparent);
+  font-family:var(--jp); font-size:30px; font-weight:600; line-height:1;
+}
+
+.blitz-kicker{
+  margin:0;
+  font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--accent-soft-ink);
+  background:var(--accent-soft);
+  padding:4px 12px; border-radius:var(--radius-pill);
+}
+
+.blitz-title{
+  margin:0;
+  font-family:var(--jp); font-size:clamp(24px,3.6vw,32px); font-weight:600;
+  line-height:1.2; color:var(--ink);
+}
+
+.blitz-desc{
+  margin:0; max-width:50ch;
+  font-size:14.5px; line-height:1.6; color:var(--ink-muted);
+}
+
+.blitz-launch-stats{
+  width:100%; max-width:520px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+}
+
+.blitz-stat-tile{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  padding:14px 12px;
+  border-radius:18px;
+  background:var(--card-2);
+  border:1px solid var(--card-border);
+}
+
+.blitz-stat-tile.is-highlight{
+  background:var(--tint-amber-bg);
+  border-color:color-mix(in srgb,var(--tint-amber-ink) 22%,transparent);
+}
+
+.blitz-stat-label{
+  font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+  color:var(--ink-soft);
+}
+
+.blitz-stat-tile.is-highlight .blitz-stat-label{
+  color:var(--tint-amber-ink);
+}
+
+.blitz-stat-value{
+  font-size:22px; font-weight:700; line-height:1.15;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+
+.blitz-stat-tile.is-highlight .blitz-stat-value{
+  color:var(--tint-amber-ink);
+}
+
+.blitz-start-btn{
+  min-height:52px; min-width:220px;
+  padding:12px 28px;
+  font-size:15.5px; font-weight:700;
+  letter-spacing:.01em;
+}
+
+.blitz-kbd-hint{
+  margin:0;
+  font-size:12.5px; font-weight:500; color:var(--ink-soft);
+}
+
+.blitz-kbd-hint kbd{
+  font-family:var(--latin); font-size:12px; font-weight:700;
+  color:var(--ink); background:var(--card-2);
+  border:1px solid var(--card-border); border-radius:6px;
+  padding:2px 7px; box-shadow:0 1px 0 var(--card-border);
+}
+
+/* ---- Active 60s Run: Liquid Glass HUD ---- */
+.blitz-hud{
+  flex-direction:column; align-items:stretch; gap:10px;
+  padding:12px 16px 14px;
+}
+
+.blitz-hud-row{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+
+.blitz-hud-metrics{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+
+.blitz-timer{
+  display:inline-flex; align-items:center; gap:6px;
+  min-height:36px; padding:5px 13px;
+  border-radius:var(--radius-pill);
+  background:var(--accent-soft); color:var(--accent-soft-ink);
+  border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);
+  font-size:15px; font-weight:700; line-height:1;
+  font-variant-numeric:tabular-nums;
+  transition:background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+
+.blitz-timer.is-urgent{
+  background:var(--tint-rose-bg); color:var(--tint-rose-ink);
+  border-color:var(--blitz-urgent-border);
+}
+
+.blitz-score-pill{
+  display:inline-flex; align-items:center; gap:6px;
+  min-height:36px; padding:5px 13px;
+  border-radius:var(--radius-pill);
+  background:var(--card); color:var(--ink);
+  border:1px solid var(--card-border);
+  font-size:14px; font-weight:700; line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+
+.blitz-score-label{
+  font-size:12px; font-weight:600; color:var(--ink-soft); text-transform:uppercase;
+  letter-spacing:.04em;
+}
+
+.blitz-combo-pill{
+  display:inline-flex; align-items:center; gap:4px;
+  min-height:36px; padding:5px 12px;
+  border-radius:var(--radius-pill);
+  background:var(--card-2); color:var(--ink-muted);
+  border:1px solid var(--card-border);
+  font-size:13.5px; font-weight:700; line-height:1;
+  font-variant-numeric:tabular-nums;
+  transition:background-color .14s ease, color .14s ease, transform .14s ease;
+}
+
+.blitz-combo-pill.is-warm{
+  background:var(--tint-amber-bg); color:var(--tint-amber-ink);
+  border-color:color-mix(in srgb,var(--tint-amber-ink) 22%,transparent);
+}
+
+.blitz-combo-pill.is-hot{
+  background:var(--tint-emerald-bg); color:var(--tint-emerald-ink);
+  border-color:color-mix(in srgb,var(--tint-emerald-ink) 24%,transparent);
+}
+
+.blitz-end-btn{
+  min-height:44px; padding:6px 14px;
+  font-size:13px;
+}
+.blitz-end-btn.ghost{
+  background:var(--card);
+  border-color:var(--card-border);
+}
+.blitz-end-btn.ghost:hover{
+  border-color:var(--accent);
+}
+
+.blitz-progress-track{
+  width:100%; height:8px;
+  border-radius:var(--radius-pill);
+  background:var(--card-2);
+  border:1px solid var(--rule-soft);
+  overflow:hidden;
+}
+
+.blitz-progress-fill{
+  width:100%; height:100%;
+  border-radius:var(--radius-pill);
+  background:var(--accent);
+  transform-origin:left center;
+  transform:scaleX(1);
+  transition:transform .11s linear, background-color .16s ease;
+}
+
+.blitz-progress-fill.is-urgent{
+  background:var(--blitz-urgent-bar);
+}
+
+/* ---- Active 60s Run: Prompt Card & Choices ---- */
+.blitz-prompt-card{
+  display:flex; flex-direction:column; align-items:center;
+  gap:16px;
+  padding:22px 24px 24px;
+  transition:border-color .14s ease;
+}
+
+.blitz-prompt-card.flash-hit{
+  border-color:var(--blitz-hit-border);
+}
+
+.blitz-prompt-card.flash-miss{
+  border-color:var(--blitz-miss-border);
+}
+
+.blitz-card-head{
+  width:100%;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+
+.blitz-prompt-tag{
+  font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--ink-soft);
+}
+
+.blitz-tally{
+  font-size:12.5px; font-weight:600; color:var(--ink-muted);
+  font-variant-numeric:tabular-nums;
+}
+
+.blitz-glyph-wrap{
+  width:100%;
+  min-height:142px;
+  display:grid; place-items:center;
+  padding:6px 0;
+}
+
+.blitz-glyph{
+  font-family:var(--jp);
+  font-size:clamp(84px,16vw,124px);
+  font-weight:var(--jp-bold);
+  line-height:1.05;
+  color:var(--ink);
+  text-align:center;
+  user-select:none;
+}
+
+.blitz-glyph.is-two{
+  font-size:clamp(66px,13vw,98px);
+  letter-spacing:-.04em;
+}
+
+/* Fixed-height feedback slot so status flashes never cause layout shift */
+.blitz-feedback-slot{
+  width:100%;
+  min-height:38px;
+  display:flex; align-items:center; justify-content:center;
+}
+
+.blitz-feedback{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  max-width:100%;
+  min-height:34px; padding:5px 15px;
+  border-radius:var(--radius-pill);
+  font-size:13.5px; font-weight:700; line-height:1.25;
+  text-align:center;
+  opacity:0;
+  transition:opacity .18s ease;
+}
+
+.blitz-feedback.is-visible{
+  opacity:1;
+  transition:none;
+}
+
+.blitz-feedback.is-hit{
+  background:var(--tint-emerald-bg); color:var(--tint-emerald-ink);
+}
+
+.blitz-feedback.is-miss{
+  background:var(--tint-rose-bg); color:var(--tint-rose-ink);
+}
+
+.blitz-feedback-glyph{
+  font-family:var(--jp); font-size:15px; font-weight:600;
+}
+
+.blitz-choices{
+  width:100%;
+}
+
+.blitz-choice{
+  display:flex; align-items:center; justify-content:flex-start; gap:12px;
+  width:100%; min-height:58px;
+  padding:12px 16px;
+  border-radius:18px;
+  border:1.5px solid var(--card-border);
+  background:var(--card-2);
+  color:var(--ink);
+  font-family:var(--latin); font-size:16px; font-weight:600; line-height:1.3;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .12s ease, background-color .12s ease, transform .1s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+
+.blitz-choices.is-kana .blitz-choice{
+  font-size:18px; font-weight:700;
+  letter-spacing:.02em;
+}
+
+@media (hover:hover){
+  .blitz-choice:hover{
+    border-color:var(--accent);
+    background:var(--card);
+    box-shadow:0 6px 16px -10px color-mix(in srgb,var(--accent) 45%,transparent);
+  }
+}
+
+.blitz-choice:active{
+  transform:scale(.985);
+}
+
+.blitz-choice:focus-visible{
+  outline:none;
+  box-shadow:var(--focus-ring);
+}
+
+.blitz-key{
+  flex:none;
+  width:28px; height:28px; border-radius:9px;
+  display:grid; place-items:center;
+  background:var(--card);
+  border:1px solid var(--card-border);
+  color:var(--ink-soft);
+  font-size:12.5px; font-weight:700; line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+
+.blitz-choice-label{
+  flex:1 1 auto; min-width:0;
+  overflow-wrap:anywhere;
+}
+
+/* ---- End-of-Round Summary ---- */
+.blitz-summary{
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  gap:20px;
+  padding:32px 26px 28px;
+}
+
+.blitz-summary-head{
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+}
+
+.blitz-summary-deck{
+  margin:0;
+  font-family:var(--jp); font-size:18px; font-weight:600; color:var(--ink-muted);
+}
+
+.blitz-final-score{
+  margin:0;
+  font-size:clamp(44px,8vw,60px); font-weight:800; line-height:1.05;
+  letter-spacing:-.03em;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+
+.blitz-score-unit{
+  font-size:16px; font-weight:600; color:var(--ink-soft);
+  margin-left:4px; letter-spacing:0;
+}
+
+.blitz-best-row{
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px;
+}
+
+.blitz-new-best{
+  padding:6px 13px;
+  font-size:13px;
+}
+
+.blitz-summary-metrics{
+  width:100%; max-width:520px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+}
+
+.blitz-missed-box{
+  width:100%;
+  display:flex; flex-direction:column; align-items:stretch; gap:12px;
+  padding:18px;
+  border-radius:20px;
+  background:var(--card-2);
+  border:1px solid var(--card-border);
+  text-align:left;
+}
+
+.blitz-missed-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+
+.blitz-missed-title{
+  margin:0;
+  font-size:14px; font-weight:700; color:var(--ink);
+}
+
+.blitz-missed-list{
+  display:flex; flex-wrap:wrap; gap:8px;
+}
+
+.blitz-missed-chip{
+  display:inline-flex; align-items:baseline; gap:8px;
+  padding:7px 12px;
+  border-radius:14px;
+  background:var(--card);
+  border:1px solid var(--card-border);
+  color:var(--ink);
+  font-size:13.5px; line-height:1.3;
+}
+
+.blitz-missed-glyph{
+  font-family:var(--jp); font-size:20px; font-weight:600; line-height:1;
+  color:var(--ink);
+}
+
+.blitz-missed-ans{
+  font-weight:500; color:var(--ink-muted);
+}
+
+.blitz-spotless{
+  width:100%; max-width:520px;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  padding:14px 18px;
+  border-radius:18px;
+  background:var(--tint-emerald-bg); color:var(--tint-emerald-ink);
+  font-size:14.5px; font-weight:700;
+}
+
+.blitz-summary-actions{
+  width:100%;
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px;
+}
+
+.blitz-srs-btn{
+  min-height:52px; padding:12px 24px;
+  font-size:15px; font-weight:700;
+}
+
+.blitz-again-btn{
+  min-height:52px; padding:12px 22px;
+  font-size:14.5px; font-weight:700;
+}
+.blitz-again-btn.ghost{
+  background:var(--card-2);
+  border-color:var(--card-border);
+}
+.blitz-again-btn.ghost:hover{
+  border-color:var(--accent);
+  background:var(--card);
+}
+
+/* ---- Mobile 390px Polish ---- */
+@media (max-width:560px){
+  .blitz-launch{padding:24px 18px 22px; gap:14px}
+  .blitz-launch-stats,
+  .blitz-summary-metrics{gap:8px}
+  .blitz-stat-tile{padding:11px 8px; border-radius:15px}
+  .blitz-stat-value{font-size:19px}
+  .blitz-hud{padding:10px 12px 12px}
+  .blitz-hud-row{gap:8px}
+  .blitz-timer,
+  .blitz-score-pill,
+  .blitz-combo-pill{padding:5px 10px; font-size:13.5px}
+  .blitz-prompt-card{padding:16px 14px 16px; gap:12px}
+  .blitz-glyph-wrap{min-height:108px}
+  .blitz-glyph{font-size:clamp(74px,22vw,96px)}
+  .blitz-glyph.is-two{font-size:clamp(58px,17vw,76px)}
+  .blitz-choices.is-kana{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  .blitz-choice{min-height:56px; padding:10px 13px; font-size:15px}
+  .blitz-summary{padding:22px 16px 20px; gap:16px}
+  .blitz-missed-box{padding:14px}
+  .blitz-summary-actions{flex-direction:column; align-items:stretch}
+  .blitz-start-btn,
+  .blitz-srs-btn,
+  .blitz-again-btn{width:100%}
+}
