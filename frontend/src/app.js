@@ -1,12 +1,23 @@
 const $ = id => document.getElementById(id);
+const hubNav = $("hubNav");
 const card = $("card"), stage = $("stage");
 const drawPile = $("drawPile"), usedPile = $("usedPile");
 const chooser = $("chooser"), groupList = $("groupList"), note = $("chooserNote");
+const continueWrap = $("continueWrap"), filterBar = $("filterBar");
 const table = $("table"), controls = $("controls"), modeStage = $("modeStage");
 const submodeWrap = $("submodeWrap"), submodeBar = $("submodeBar");
 const deckSwitcher = $("deckSwitcher"), deckSwitcherLabel = $("deckSwitcherLabel");
 const tabStudy = $("tabStudy"), tabTest = $("tabTest");
 const intentStudy = $("intentStudy"), intentTest = $("intentTest");
+const mobileDockBar = $("mobileDockBar");
+const dockDecks = $("dockDecks"), dockStudy = $("dockStudy"), dockTest = $("dockTest");
+const btnDrillUndo = $("btnDrillUndo"), btnDrillFlip = $("btnDrillFlip");
+const btnDrillFlipLabel = $("btnDrillFlipLabel");
+const btnDrillNext = $("btnDrillNext"), btnDrillNextLabel = $("btnDrillNextLabel");
+
+const LAST_DECK_KEY = "drill-card:last-deck";
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
+const recall = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
 
 /* Whether a move is flown across the table or simply made. Asked at the start of each
    move rather than settled once at load, because the room has a switch for it and it
@@ -37,21 +48,21 @@ window.StudyModes = window.StudyModes || {};
 
 const PRIMARY_MODES = {
   study: [
-    { id: "drill", mark: "札", label: "Classic Drill",
+    { id: "drill", mark: "札", label: "Classic Drill", shortLabel: "Drill",
       desc: "Tactile flashcards with stroke order, readings, and discard pile." },
-    { id: "srs", mark: "復", label: "Swipe SRS",
+    { id: "srs", mark: "復", label: "Swipe SRS", shortLabel: "SRS",
       desc: "Spaced-repetition review deck with 4-step recall ratings." },
-    { id: "atlas", mark: "繋", label: "Atlas",
+    { id: "atlas", mark: "繋", label: "Atlas", shortLabel: "Atlas",
       desc: "Explore shared radicals, phonetic families, and connected characters." },
-    { id: "lookalikes", mark: "似", label: "Lookalikes",
+    { id: "lookalikes", mark: "似", label: "Lookalikes", shortLabel: "Lookalikes",
       desc: "Compare visually similar characters side by side." },
   ],
   test: [
-    { id: "cloze", mark: "読", label: "Cloze Quiz",
+    { id: "cloze", mark: "読", label: "Cloze Quiz", shortLabel: "Cloze",
       desc: "Context reading quiz built from real example compounds." },
-    { id: "blitz", mark: "速", label: "60s Blitz",
+    { id: "blitz", mark: "速", label: "60s Blitz", shortLabel: "Blitz",
       desc: "Timed rapid-fire reading sprint with personal best tracking." },
-    { id: "spot", mark: "◎", label: "Spot-Test",
+    { id: "spot", mark: "◎", label: "Spot-Test", shortLabel: "Spot",
       desc: "Distinguish confusable lookalikes under test conditions." },
   ],
 };
@@ -191,6 +202,25 @@ function paintKana(root, c) {
   q(".kn-note").textContent = c.note || "";
 }
 
+function syncDrillThumbBar() {
+  if (!btnDrillUndo || !btnDrillFlip || !btnDrillNext) return;
+  btnDrillUndo.disabled = !used.length;
+  btnDrillUndo.setAttribute("aria-label", used.length
+    ? `Undo last card (${used.length} in discard pile)`
+    : "Undo unavailable. Discard pile is empty.");
+  btnDrillFlip.setAttribute("aria-pressed", flipped ? "true" : "false");
+  btnDrillFlipLabel.textContent = flipped ? "Show Front" : "Flip Card";
+  btnDrillFlip.setAttribute("aria-label", flipped
+    ? "Flip card back to front"
+    : "Flip card to see back");
+  const empty = deck.length === 0;
+  btnDrillNextLabel.textContent = empty ? "Reshuffle" : "Next";
+  btnDrillNext.disabled = empty && !used.length;
+  btnDrillNext.setAttribute("aria-label", empty
+    ? "Reshuffle discard pile and deal next card"
+    : `Draw next card (${deck.length} left)`);
+}
+
 function setFlipped(next) {
   flipped = next;
   card.classList.toggle("flipped", flipped);
@@ -200,6 +230,7 @@ function setFlipped(next) {
   card.setAttribute("aria-label", flipped
     ? back + " Activate to turn it back."
     : "Drill card. Activate to turn it over.");
+  syncDrillThumbBar();
 }
 
 /* A pile's top card is a real face at full size, scaled down — the same object you
@@ -245,6 +276,7 @@ function renderPiles() {
     ? "The pile is out — click it to shuffle the discards back in and carry on"
     : "Click the pile or press <kbd>Space</kbd> · <kbd>F</kbd> flips the card") +
     (used.length ? " · <kbd>Z</kbd> takes the last card back" : "");
+  syncDrillThumbBar();
 }
 
 const flight = (from, to) => ({
@@ -518,6 +550,9 @@ async function reshuffle() {
 drawPile.addEventListener("click", drawCard);
 usedPile.addEventListener("click", revertCard);
 card.addEventListener("click", () => setFlipped(!flipped));
+if (btnDrillUndo) btnDrillUndo.addEventListener("click", revertCard);
+if (btnDrillFlip) btnDrillFlip.addEventListener("click", () => { if (!busy) setFlipped(!flipped); });
+if (btnDrillNext) btnDrillNext.addEventListener("click", drawCard);
 
 /* Classic Drill shortcuts fire ONLY when Classic Drill is the active view and focus is
    not inside a form field, leaving Wave 2 modes free to handle their own keys. */
@@ -587,6 +622,7 @@ function pinDrillCard(targetIdx) {
 
 function prepareDeck(cards, meta, opts) {
   CARDS = cards; DECK = meta; KIND = meta.kind;
+  remember(LAST_DECK_KEY, meta.id);
   card.replaceChildren(faces(KIND));
   used = []; busy = false; hand++;
   const pinned = resolveCardIdx(opts);
@@ -666,6 +702,7 @@ function teardownActiveMode() {
   }
   activeModeCleanup = null;
   activeModeObj = null;
+  delete document.documentElement.dataset.blitzActive;
   modeStage.innerHTML = "";
 }
 
@@ -677,9 +714,10 @@ function renderSubmodeBar() {
     const selected = m.id === activeSubMode;
     return `<button class="sub-pill" type="button" role="tab"` +
       ` data-sub="${m.id}" aria-selected="${selected ? "true" : "false"}"` +
-      ` tabindex="${selected ? "0" : "-1"}">` +
+      ` tabindex="${selected ? "0" : "-1"}" title="${escapeHtml(m.label)}">` +
       `<span class="sub-pill-mark" aria-hidden="true">${m.mark}</span>` +
-      `<span>${escapeHtml(m.label)}</span></button>`;
+      `<span class="sub-pill-full">${escapeHtml(m.label)}</span>` +
+      `<span class="sub-pill-short">${escapeHtml(m.shortLabel || m.label)}</span></button>`;
   }).join("");
 }
 
@@ -696,6 +734,7 @@ function syncNavigation() {
   intentTest.setAttribute("aria-pressed", isStudy ? "false" : "true");
 
   const deckOpen = Boolean(DECK && chooser.hidden);
+  if (hubNav) hubNav.dataset.deckOpen = deckOpen ? "true" : "false";
   submodeWrap.hidden = !deckOpen;
   if (deckOpen) {
     deckSwitcherLabel.textContent = deckName(DECK);
@@ -707,6 +746,22 @@ function syncNavigation() {
     deckSwitcher.setAttribute("aria-expanded", "true");
     deckSwitcher.setAttribute("aria-label",
       DECK ? `Return to ${deckName(DECK)}` : "Deck chooser");
+  }
+
+  if (mobileDockBar) {
+    const activeDock = deckOpen ? primaryMode : "decks";
+    [dockDecks, dockStudy, dockTest].forEach(btn => {
+      if (!btn) return;
+      const sel = btn.dataset.dock === activeDock;
+      btn.setAttribute("aria-selected", sel ? "true" : "false");
+      btn.tabIndex = sel ? 0 : -1;
+      btn.dataset.intentActive = (!deckOpen && btn.dataset.dock === primaryMode) ? "true" : "false";
+    });
+  }
+
+  const continuePlay = continueWrap && continueWrap.querySelector(".continue-play");
+  if (continuePlay) {
+    continuePlay.textContent = `▶ ${isStudy ? "Study" : "Test"}`;
   }
 }
 
@@ -852,32 +907,175 @@ function openChooser() {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-/* ============ 24-Deck Chooser (Stacked Pocket-Deck Tiles) ============ */
+/* ============ 24-Deck Chooser (Continue Card, Filters & Stacked Tiles) ============ */
 const VOLUMES = "一二三四五六七八九";
+const DECK_FILTERS = [
+  { id: "all", label: "All", jp: "" },
+  { id: "kanji", label: "Kanji", jp: "漢字" },
+  { id: "hiragana", label: "", jp: "ひらがな" },
+  { id: "katakana", label: "", jp: "カタカナ" },
+  { id: "due", label: "Due", jp: "" },
+];
+let activeFilter = "all";
+
+function getLastDeck() {
+  const id = recall(LAST_DECK_KEY);
+  if (!id) return null;
+  return DECKS.find(d => d.id === id) || null;
+}
+
+function getDeckDueCount(d) {
+  if (!d || !window.SRSStore || typeof window.SRSStore.rangeStats !== "function") return 0;
+  const srsKind = GROUP_CAT[d.group] || d.kind;
+  const st = window.SRSStore.rangeStats(srsKind, d.lo, d.hi);
+  return st && st.due > 0 ? st.due : 0;
+}
+
+function openDeckFromChooser(d, from, loadingEl, respectLastSub) {
+  if (groupList.classList.contains("busy")) return;
+  groupList.classList.add("busy");
+  if (loadingEl) loadingEl.classList.add("loading");
+  note.textContent = held(d) ? "" : "Loading deck…";
+  const targetPrimary = primaryMode;
+  const targetSub = respectLastSub
+    ? lastSubMode[targetPrimary]
+    : (targetPrimary === "test" ? "cloze" : "drill");
+  const animateDeal = targetPrimary === "study" && targetSub === "drill" && Boolean(from);
+
+  Promise.all([loadCards(d), settle(still() || !animateDeal ? 0 : 140)])
+    .then(([cards]) => {
+      groupList.classList.remove("busy");
+      if (loadingEl) loadingEl.classList.remove("loading");
+      note.textContent = "";
+      if (animateDeal) {
+        dealFromBox(cards, d, from);
+      } else {
+        teardownActiveMode();
+        prepareDeck(cards, d);
+        chooser.hidden = true;
+        window.scrollTo({ top: 0, behavior: "instant" });
+        switchMode(targetPrimary, targetSub);
+      }
+    })
+    .catch(err => {
+      groupList.classList.remove("busy");
+      if (loadingEl) loadingEl.classList.remove("loading");
+      note.textContent = `${err.message}. Check that frontend/data/decks/ was built.`;
+    });
+}
+
+function renderContinueCard() {
+  if (!continueWrap) return;
+  const saved = getLastDeck();
+  if (!saved) {
+    continueWrap.hidden = true;
+    continueWrap.innerHTML = "";
+    return;
+  }
+  const due = getDeckDueCount(saved);
+  const cat = GROUP_CAT[saved.group] || "";
+  const badgeMark = saved.group === "漢字" ? "漢" : (saved.group === "ひらがな" ? "あ" : "ア");
+  const name = deckName(saved);
+  const modeAction = primaryMode === "test" ? "Test" : "Study";
+
+  continueWrap.hidden = false;
+  continueWrap.innerHTML =
+    `<button class="continue-card" id="continueBtn" type="button"` +
+      ` data-cat="${escapeHtml(cat)}" data-deck-id="${escapeHtml(saved.id)}"` +
+      ` aria-label="Continue ${escapeHtml(name)}${due > 0 ? `, ${due} due` : ""}">` +
+      `<span class="continue-badge" aria-hidden="true">${badgeMark}</span>` +
+      `<span class="continue-info">` +
+        `<span class="continue-title">Continue · ${escapeHtml(name)}</span>` +
+        `<span class="continue-meta">` +
+          `<span>${saved.n} cards</span>` +
+          `<span class="tile-due" data-continue-due${due > 0 ? "" : " hidden"}>${due > 0 ? `${due} due` : ""}</span>` +
+        `</span>` +
+      `</span>` +
+      `<span class="continue-play" aria-hidden="true">▶ ${modeAction}</span>` +
+    `</button>`;
+
+  const btn = $("continueBtn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      openDeckFromChooser(saved, btn.getBoundingClientRect(), btn, true);
+    });
+  }
+}
+
+function renderFilterBar(totalDue) {
+  if (!filterBar) return;
+  if (activeFilter === "due" && totalDue <= 0) {
+    activeFilter = "all";
+  }
+  filterBar.innerHTML = DECK_FILTERS.map(f => {
+    const isDue = f.id === "due";
+    const hideBtn = isDue && totalDue <= 0;
+    const active = activeFilter === f.id;
+    const textHtml =
+      (f.jp ? `<span class="filter-pill-jp">${escapeHtml(f.jp)}</span>` : "") +
+      (f.label ? `<span>${escapeHtml(f.label)}</span>` : "") +
+      (isDue && totalDue > 0 ? `<span class="filter-pill-badge">${totalDue}</span>` : "");
+    return `<button class="filter-pill" type="button" data-filter="${f.id}"` +
+      ` aria-pressed="${active ? "true" : "false"}"${hideBtn ? " hidden" : ""}>` +
+      `${textHtml}</button>`;
+  }).join("");
+}
+
+function applyDeckFilter() {
+  const groups = groupList.querySelectorAll(".group");
+  groups.forEach(group => {
+    const slots = group.querySelectorAll(".slot");
+    if (activeFilter === "all") {
+      group.hidden = false;
+      slots.forEach(s => { s.hidden = false; });
+      return;
+    }
+    if (activeFilter === "due") {
+      let visibleCount = 0;
+      slots.forEach(s => {
+        const hasDue = Number(s.dataset.due || 0) > 0;
+        s.hidden = !hasDue;
+        if (hasDue) visibleCount++;
+      });
+      group.hidden = visibleCount === 0;
+      return;
+    }
+    const match = group.dataset.cat === activeFilter;
+    group.hidden = !match;
+    if (match) slots.forEach(s => { s.hidden = false; });
+  });
+}
 
 function refreshDueBadges() {
   const hasRange = window.SRSStore && typeof window.SRSStore.rangeStats === "function";
+  let totalDueCards = 0;
+
   DECKS.forEach(d => {
     const badge = groupList.querySelector(`[data-due-for="${d.id}"]`);
+    const slot = groupList.querySelector(`.slot[data-deck-id="${d.id}"]`);
+    const due = hasRange ? getDeckDueCount(d) : 0;
+    if (!d.parts) totalDueCards += due;
+    if (slot) slot.dataset.due = String(due);
     if (!badge) return;
-    if (!hasRange) {
-      badge.hidden = true;
-      return;
-    }
-    const srsKind = GROUP_CAT[d.group] || d.kind;
-    const st = window.SRSStore.rangeStats(srsKind, d.lo, d.hi);
-    if (st && st.due > 0) {
-      badge.textContent = `${st.due} due`;
+    if (due > 0) {
+      badge.textContent = `${due} due`;
       badge.hidden = false;
     } else {
       badge.hidden = true;
     }
   });
+
+  renderFilterBar(totalDueCards);
+  applyDeckFilter();
+  renderContinueCard();
 }
 
 function deckTile(d, vol) {
   const slot = document.createElement("div");
   slot.className = "slot";
+  slot.dataset.deckId = d.id;
+  slot.dataset.cat = GROUP_CAT[d.group] || "";
+  slot.dataset.due = "0";
 
   const seal = d.parts ? "全" : VOLUMES[vol] || String(vol + 1);
   const subtitle = d.rom || (d.set ? `JLPT ${d.set}` : GROUP_EN[d.group] || "");
@@ -908,32 +1106,7 @@ function deckTile(d, vol) {
     `</span>`;
 
   b.addEventListener("click", () => {
-    if (groupList.classList.contains("busy")) return;
-    groupList.classList.add("busy");
-    slot.classList.add("loading");
-    note.textContent = held(d) ? "" : "Loading deck…";
-    const from = b.getBoundingClientRect();
-    const openInStudy = primaryMode === "study";
-    Promise.all([loadCards(d), settle(still() || !openInStudy ? 0 : 140)])
-      .then(([cards]) => {
-        groupList.classList.remove("busy");
-        slot.classList.remove("loading");
-        note.textContent = "";
-        if (openInStudy) {
-          dealFromBox(cards, d, from);
-        } else {
-          teardownActiveMode();
-          prepareDeck(cards, d);
-          chooser.hidden = true;
-          window.scrollTo({ top: 0, behavior: "instant" });
-          switchMode("test", "cloze");
-        }
-      })
-      .catch(err => {
-        groupList.classList.remove("busy");
-        slot.classList.remove("loading");
-        note.textContent = `${err.message}. Check that frontend/data/decks/ was built.`;
-      });
+    openDeckFromChooser(d, b.getBoundingClientRect(), slot, false);
   });
 
   slot.appendChild(b);
@@ -982,7 +1155,42 @@ function renderChooser() {
   openChooser();
 }
 
-/* ============ Top Bar & Sub-Mode Events ============ */
+/* ============ Top Bar, Sub-Mode, Filter & Mobile Dock Events ============ */
+function handleDockAction(target) {
+  if (target === "decks") {
+    if (chooser.hidden) {
+      openChooser();
+    } else {
+      window.scrollTo({ top: 0, behavior: still() ? "instant" : "smooth" });
+    }
+    return;
+  }
+  if (target !== "study" && target !== "test") return;
+
+  if (DECK && chooser.hidden) {
+    setPrimaryMode(target);
+    return;
+  }
+  if (DECK) {
+    primaryMode = target;
+    chooser.hidden = true;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    switchMode(target, lastSubMode[target]);
+    return;
+  }
+  const saved = getLastDeck();
+  if (saved) {
+    primaryMode = target;
+    syncNavigation();
+    loadAndOpenDeck(saved.id, { primary: target, sub: lastSubMode[target] })
+      .catch(err => {
+        note.textContent = `${err.message}. Check that frontend/data/decks/ was built.`;
+      });
+    return;
+  }
+  setPrimaryMode(target);
+}
+
 deckSwitcher.addEventListener("click", () => {
   if (chooser.hidden) {
     openChooser();
@@ -1003,8 +1211,29 @@ submodeBar.addEventListener("click", e => {
   switchMode(primaryMode, btn.dataset.sub);
 });
 
+if (filterBar) {
+  filterBar.addEventListener("click", e => {
+    const btn = e.target.closest(".filter-pill[data-filter]");
+    if (!btn || btn.hidden) return;
+    activeFilter = btn.dataset.filter;
+    filterBar.querySelectorAll(".filter-pill").forEach(el => {
+      el.setAttribute("aria-pressed", el.dataset.filter === activeFilter ? "true" : "false");
+    });
+    applyDeckFilter();
+  });
+}
+
+if (mobileDockBar) {
+  mobileDockBar.addEventListener("click", e => {
+    const btn = e.target.closest(".dock-tab[data-dock]");
+    if (!btn) return;
+    handleDockAction(btn.dataset.dock);
+  });
+}
+
 /* Arrow-key roving navigation for WCAG tablists */
 function wireTablistArrows(container, selector, onActivate) {
+  if (!container) return;
   container.addEventListener("keydown", e => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
     const tabs = [...container.querySelectorAll(selector)];
@@ -1021,15 +1250,16 @@ function wireTablistArrows(container, selector, onActivate) {
   });
 }
 
-wireTablistArrows($("hubNav").querySelector(".mode-seg"), ".mode-tab",
+wireTablistArrows(hubNav.querySelector(".mode-seg"), ".mode-tab",
   el => setPrimaryMode(el.dataset.primary));
 wireTablistArrows(submodeBar, ".sub-pill",
   el => switchMode(primaryMode, el.dataset.sub));
+wireTablistArrows(mobileDockBar, ".dock-tab",
+  el => handleDockAction(el.dataset.dock));
 
 /* ============ The Lamp (昼 / 夜 Room Switch) ============ */
 const THEME_KEY = "drill-card:theme";
 const lamp = $("lamp"), prefersDark = matchMedia("(prefers-color-scheme: dark)");
-const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 
 const themeNow = () =>
   document.documentElement.dataset.theme || (prefersDark.matches ? "dark" : "light");
