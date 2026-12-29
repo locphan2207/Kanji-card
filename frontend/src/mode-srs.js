@@ -95,6 +95,7 @@
             '<div class="srs-hud-pills" data-el="hud-left"></div>' +
             '<div class="srs-hud-pills" data-el="hud-right"></div>' +
           "</div>" +
+          '<div class="srs-hud-compact" data-el="hud-compact"></div>' +
           '<div class="srs-hud-progress">' +
             '<div class="srs-bar-track" role="progressbar" aria-label="Deck mastery progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-el="bar-track">' +
               '<div class="srs-bar-mastered" data-el="bar-mastered" style="width:0%"></div>' +
@@ -137,6 +138,7 @@
     var q = function (sel) { return container.querySelector('[data-el="' + sel + '"]'); };
     var hudLeft = q("hud-left");
     var hudRight = q("hud-right");
+    var hudCompact = q("hud-compact");
     var barTrack = q("bar-track");
     var barMastered = q("bar-mastered");
     var barLearning = q("bar-learning");
@@ -169,6 +171,19 @@
 
       hudRight.innerHTML =
         '<span class="srs-stat-pill ' + todayCls + '" data-stat="today">' + st.todayCount + " today</span>";
+
+      hudCompact.innerHTML =
+        '<span class="srs-hud-stat is-streak' + (st.streak > 0 ? " is-active" : "") + '" data-stat="streak">' +
+          "\uD83D\uDD25 " + st.streak + "d" +
+        "</span>" +
+        '<span class="srs-hud-sep" aria-hidden="true">\u00b7</span>' +
+        '<span class="srs-hud-stat is-due' + (st.due > 0 ? " is-active" : "") + '" data-stat="due">' +
+          st.due + " due" +
+        "</span>" +
+        '<span class="srs-hud-sep" aria-hidden="true">\u00b7</span>' +
+        '<span class="srs-hud-stat is-mastery" data-stat="mastery">' +
+          "<strong>" + st.mastered + "</strong>/" + st.total +
+        "</span>";
 
       var total = Math.max(1, st.total);
       var masteredPct = Math.min(100, (st.mastered / total) * 100);
@@ -232,7 +247,10 @@
             "</div>" +
             (cluesHtml ? '<div class="srs-clues">' + cluesHtml + "</div>" : "") +
           "</div>" +
-          '<div class="srs-front-foot">Tap card or press Space / F to reveal</div>' +
+          '<div class="srs-front-foot">' +
+            '<span class="srs-front-foot-desktop">Tap card or press Space / F to reveal</span>' +
+            '<span class="srs-front-foot-touch">Tap card to reveal</span>' +
+          "</div>" +
         "</div>";
     }
 
@@ -567,6 +585,9 @@
         if (Math.hypot(dx, dy) < 8) return;
         if (Math.abs(dx) > Math.abs(dy) * 1.25) {
           drag.locked = "h";
+          if (typeof dragLayer.setPointerCapture === "function") {
+            try { dragLayer.setPointerCapture(e.pointerId); } catch (_) {}
+          }
         } else {
           drag.locked = "v";
           return;
@@ -603,6 +624,11 @@
       if (!drag || e.pointerId !== drag.id) return;
       var finished = drag;
       drag = null;
+
+      if (typeof dragLayer.hasPointerCapture === "function" &&
+          dragLayer.hasPointerCapture(e.pointerId)) {
+        try { dragLayer.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
 
       if (finished.locked !== "h") return;
 

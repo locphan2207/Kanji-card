@@ -60,6 +60,10 @@
   border: 1px solid var(--card-border);
 }
 
+.srs-hud-compact {
+  display: none;
+}
+
 .srs-hud-progress {
   width: 100%;
   display: flex;
@@ -384,6 +388,10 @@
   text-align: center;
 }
 
+.srs-front-foot-touch {
+  display: none;
+}
+
 /* ============ Back Face ============ */
 .srs-back-inner {
   flex: 1 1 auto;
@@ -495,6 +503,9 @@
   gap: 8px;
   scrollbar-width: thin;
   user-select: text;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Kanji readings block */
@@ -925,52 +936,169 @@
   padding: 1px 6px;
 }
 
-/* ============ Mobile 390px Responsive Layout ============ */
-@media (max-width: 560px) {
+/* ============ Touch Devices: Hide Desktop Keyboard Clutter ============ */
+@media (hover: none) and (pointer: coarse) {
+  .srs-reveal-kbd,
+  .srs-rate-key,
+  .srs-kbd-hint,
+  .srs-front-foot-desktop {
+    display: none;
+  }
+
+  .srs-front-foot-touch {
+    display: inline;
+  }
+}
+
+/* ============ Mobile 2026-2027 Zero-Scroll Layout (<= 768px) ============ */
+@media (max-width: 768px) {
   .srs-wrap {
-    --srs-card-h: 368px;
+    --radius-card: 24px;
+    --srs-card-h: clamp(336px, 43.5vh, 412px);
     gap: 8px;
   }
 
+  /* Single-line compact mobile HUD + slim 6px full-width mastery bar */
   .srs-hud {
-    padding: 8px 12px;
-    border-radius: 18px;
-    gap: 6px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 6px 12px 7px;
+    border-radius: 16px;
+    gap: 5px;
+  }
+
+  .srs-hud-top {
+    display: none;
+  }
+
+  .srs-hud-compact {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 7px;
+    width: 100%;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .srs-hud-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+
+  .srs-hud-stat.is-mastery {
+    gap: 0;
+  }
+
+  .srs-hud-stat.is-streak.is-active {
+    color: var(--tint-amber-ink);
+    font-weight: 700;
+  }
+
+  .srs-hud-stat.is-due.is-active {
+    color: var(--tint-rose-ink);
+    font-weight: 700;
+  }
+
+  .srs-hud-stat.is-mastery strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .srs-hud-sep {
+    color: var(--ink-soft);
+    opacity: 0.7;
+    user-select: none;
   }
 
   .srs-hud-progress {
-    gap: 8px;
+    gap: 0;
   }
 
+  .srs-bar-track {
+    height: 6px;
+    min-width: 0;
+  }
+
+  .srs-bar-label {
+    display: none;
+  }
+
+  /* Stacked 3-layer Pocket Card */
   .srs-deck-stack {
     padding-bottom: 10px;
   }
 
   .srs-depth-2 {
+    left: 16px;
+    right: 16px;
     top: 10px;
   }
 
   .srs-depth-1 {
+    left: 8px;
+    right: 8px;
     top: 5px;
   }
 
   .srs-front-inner {
-    padding: 12px 15px 12px;
+    padding: 12px 16px 12px;
+    gap: 8px;
+  }
+
+  .srs-front-center {
+    gap: 12px;
+  }
+
+  .srs-glyph {
+    font-size: clamp(94px, 25vw, 128px);
+  }
+
+  .srs-glyph.is-two {
+    font-size: clamp(68px, 18vw, 96px);
+  }
+
+  .srs-clue-chip {
+    padding: 4px 11px;
+    font-size: 13.5px;
+  }
+
+  .srs-front-foot {
+    font-size: 12px;
+  }
+
+  .srs-front-foot-desktop {
+    display: none;
+  }
+
+  .srs-front-foot-touch {
+    display: inline;
   }
 
   .srs-back-inner {
-    padding: 11px 14px 11px;
+    padding: 11px 14px 12px;
     gap: 7px;
   }
 
   .srs-back-head {
     padding-bottom: 7px;
+    gap: 10px;
   }
 
   .srs-back-glyph {
     min-width: 44px;
     height: 44px;
     font-size: 27px;
+    border-radius: 12px;
   }
 
   .srs-back-glyph.is-two {
@@ -983,6 +1111,10 @@
 
   .srs-back-main.is-kana {
     font-size: 19px;
+  }
+
+  .srs-back-main.is-kana.is-long {
+    font-size: 16px;
   }
 
   .srs-readings {
@@ -1004,6 +1136,7 @@
     font-size: 14px;
   }
 
+  .srs-strip .cell,
   .srs-strip.is-compact .cell {
     flex: 0 0 38px;
     width: 38px;
@@ -1014,6 +1147,11 @@
   .srs-action-slot {
     height: 116px;
     align-items: center;
+  }
+
+  .srs-reveal-btn {
+    min-height: 56px;
+    height: 56px;
   }
 
   .srs-rate-grid {
@@ -1027,7 +1165,181 @@
     border-radius: 16px;
   }
 
+  .srs-reveal-kbd,
+  .srs-rate-key,
   .srs-kbd-hint {
     display: none;
   }
+
+  /* Compact toast & cross-mode foot links below action slot */
+  .srs-toast-slot {
+    min-height: 28px;
+  }
+
+  .srs-toast {
+    padding: 4px 12px;
+    font-size: 12.5px;
+  }
+
+  .srs-foot-links {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    gap: 8px;
+  }
+
+  .srs-foot-links .pill-btn {
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+}
+
+@supports (height: 1dvh) {
+  @media (max-width: 768px) {
+    .srs-wrap {
+      --srs-card-h: clamp(336px, 43.5dvh, 412px);
+    }
+  }
+}
+
+/* Compact-height phone polish (e.g. 375x667 iPhone SE) so entire loop fits above floating dock */
+@media (max-width: 768px) and (max-height: 740px) {
+  .srs-wrap {
+    --srs-card-h: clamp(252px, calc(100vh - 380px), 336px);
+    gap: 6px;
+  }
+
+  .srs-hud {
+    padding: 5px 12px 6px;
+    gap: 4px;
+  }
+
+  .srs-deck-stack {
+    padding-bottom: 6px;
+  }
+
+  .srs-depth-2 {
+    top: 6px;
+  }
+
+  .srs-depth-1 {
+    top: 3px;
+  }
+
+  .srs-front-inner {
+    padding: 10px 14px 10px;
+    gap: 6px;
+  }
+
+  .srs-front-center {
+    gap: 8px;
+  }
+
+  .srs-glyph {
+    font-size: clamp(78px, 21vw, 102px);
+  }
+
+  .srs-glyph.is-two {
+    font-size: clamp(58px, 16vw, 80px);
+  }
+
+  .srs-clue-chip {
+    padding: 3px 10px;
+    font-size: 13px;
+  }
+
+  .srs-back-inner {
+    padding: 9px 13px 10px;
+    gap: 6px;
+  }
+
+  .srs-back-head {
+    padding-bottom: 6px;
+    gap: 9px;
+  }
+
+  .srs-back-glyph {
+    min-width: 40px;
+    height: 40px;
+    font-size: 24px;
+  }
+
+  .srs-back-glyph.is-two {
+    font-size: 19px;
+  }
+
+  .srs-back-main {
+    font-size: 16px;
+  }
+
+  .srs-back-main.is-kana {
+    font-size: 18px;
+  }
+
+  .srs-back-scroll {
+    gap: 6px;
+  }
+
+  /* Float toast cleanly above the fixed mobile dock on SE-height screens (0px CLS) */
+  .srs-toast-slot {
+    min-height: 0;
+    height: 0;
+  }
+
+  .srs-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    z-index: 36;
+    max-width: calc(100vw - 32px);
+    transform: translate(-50%, 6px);
+    pointer-events: none;
+  }
+
+  .srs-toast.is-visible {
+    transform: translate(-50%, 0);
+  }
+
+  .srs-foot-links {
+    margin-top: 12px;
+  }
+}
+
+@supports (height: 1dvh) {
+  @media (max-width: 768px) and (max-height: 740px) {
+    .srs-wrap {
+      --srs-card-h: clamp(252px, calc(100dvh - 380px), 336px);
+    }
+  }
+}
+
+/* ============ Reduced Transparency & High Contrast Fallbacks (WCAG 2.2) ============ */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .srs-bar-track,
+  .srs-face,
+  .srs-depth,
+  .srs-kbd-hint kbd {
+    border-width: 1.5px;
+  }
+
+  .srs-rate-btn {
+    border-width: 1.5px;
+    border-color: color-mix(in srgb, currentColor 55%, transparent);
+  }
+
+  .srs-swipe-badge {
+    border-width: 2px;
+  }
+}
+
+/* ============ Stillness (prefers-reduced-motion & data-motion="none") ============ */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .srs-drag-layer.is-entering {
+    animation: none;
+  }
+}
+
+:root[data-motion="none"] .srs-drag-layer.is-entering {
+  animation: none;
 }
